@@ -37,12 +37,14 @@ test('a cell holds forty pods and not one more', () => {
   assert.deepEqual(newest.type.spec.resources.find((one: any) => one.template.kind === 'ResourceQuota').template.spec, { hard: { pods: '40' } })
 })
 
-test('every default is safe: no root, no extra powers, small, closed', () => {
+test('every default is safe: an identity of its own, no root, no extra powers, small, closed', () => {
   for (const { name, type } of files.filter(file => PROGRAMS.includes(file.type.metadata.name.slice(6)))) {
     const [pod] = pods(type.spec), [main] = pod.containers
     assert.equal(pod.securityContext.runAsNonRoot, true, name)
     assert.equal(pod.securityContext.runAsUser, 65532, name)
     assert.equal(pod.automountServiceAccountToken, false, name)
+    assert.equal(pod.serviceAccountName, type.spec.resources.find((one: any) => one.template.kind === 'ServiceAccount').template.metadata.name, name)
+    assert.match(pod.serviceAccountName, /parameters\.app \+ "\." \+ parameters\.part/, `${name}: no two components share an account`)
     assert.deepEqual(main.securityContext, { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ['ALL'] } }, name)
     const { properties } = type.spec.environmentConfigs.openAPIV3Schema
     assert.equal(properties.size.default, 'small', name)
