@@ -198,7 +198,7 @@ export async function playPlatform(language: Answers['language']): Promise<void>
       assert.ok(worker.lines.some(line => line.event === 'message failed' && line.key === key))
       await worker.until(`${key} put aside`, () => worker.lines.some(line => line.event === 'message put aside' && line.key === key))
     }
-    assert.deepEqual([await asked.putAside(), holds.length], [2, 5])
+    assert.deepEqual([await asked.putAside(2), holds.length], [2, 5])
 
     // While payments gives no answer, the message waits. That is no failed try, and neither is a stop meanwhile, however often it happens.
     await ask(api.address(), 'pay-1')
@@ -212,7 +212,7 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     away = false
     await done(last, 'pay-1')
     assert.deepEqual(await rows("select component from work where id = 'pay-1'"), [{ component: 'worker' }])
-    assert.equal(await asked.putAside(), 2)
+    assert.equal(await asked.putAside(2), 2)
 
     last.stop(); api.stop()
     assert.deepEqual(await Promise.all([last.ended, api.ended]), [0, 0])

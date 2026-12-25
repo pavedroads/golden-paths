@@ -106,5 +106,12 @@ export async function topic(name: string, sender: string, workers: string[], typ
   await manager.streams.add({ name: 'put-aside', subjects: ['MAX_DELIVERIES', ...type === 'topic-1.2.0' ? [] : ['MSG_TERMINATED']].map(end => `$JS.EVENT.ADVISORY.CONSUMER.${end}.${name}.*`) })
   const max_deliver = Number(/max_deliver\\":(\d+)/.exec(readFileSync(`types/${type}.yaml`, 'utf8'))![1])
   for (const worker of workers) await manager.consumers.add(name, { durable_name: worker, ack_policy: 'explicit', deliver_policy: 'new', ack_wait: 30e9, max_deliver })
-  return { of: (user: string) => `nats://${user}:none@${address}`, putAside: async () => (await manager.streams.info('put-aside')).state.messages }
+  /** How many messages were given up. NATS counts one a moment after the worker gave it back, so this looks again until as many are there as the test wants. */
+  const putAside = async (wanted: number): Promise<number> => {
+    for (const end = Date.now() + 10_000; ; await wait(50)) {
+      const { messages } = (await manager.streams.info('put-aside')).state
+      if (messages >= wanted || Date.now() > end) return messages
+    }
+  }
+  return { of: (user: string) => `nats://${user}:none@${address}`, putAside }
 }
