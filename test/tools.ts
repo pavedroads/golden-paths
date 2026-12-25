@@ -1,0 +1,93 @@
+// What the tests of the starter code share: a made app in a folder, a program that runs like in a cell, and real servers in Docker.
+import { execFileSync, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+import { after } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
+import { jetstreamManager } from '@nats-io/jetstream'
+import { connect, type NatsConnection } from '@nats-io/transport-node'
+import { make, type Answers } from '../start/make.js'
+
+const folder = mkdtempSync(join(tmpdir(), 'golden-paths-'))
+after(() => rmSync(folder, { recursive: true, force: true }))
+
+export const answers = (type: Answers['type'], more: Partial<Answers> = {}): Answers =>
+  ({ name: 'refunds', owner: 'checkout', purpose: "Gives a customer's money back: quickly", tier: 'critical', data: 'confidential', type, language: 'node', ...more })
+
+/** Writes the files of an app into a folder of its own. The packages are the ones of the starter, so nothing is fetched. */
+export function write(files: Map<string, string>, more: Record<string, string> = {}): string {
+  const place = mkdtempSync(join(folder, 'app-'))
+  for (const [path, text] of [...files, ...Object.entries(more)]) {
+    mkdirSync(dirname(join(place, path)), { recursive: true })
+    writeFileSync(join(place, path), text)
+  }
+  symlinkSync(resolve('start/node/node_modules'), join(place, 'node_modules'))
+  return place
+}
+export const makeNode = (type: Answers['type'], more: Record<string, string> = {}) => write(make(answers(type)), more)
+
+// Node runs no tests inside a test, and says that all went well. So the app's own tests must not know where they run.
+const { NODE_TEST_CONTEXT, ...elsewhere } = process.env
+/** npm test, or npm run build, in a made app. When it fails, the error holds what it printed. */
+export function npm(place: string, ...words: string[]): string {
+  try {
+    return execFileSync('npm', words, { cwd: place, env: elsewhere, stdio: 'pipe' }).toString()
+  } catch (error) {
+    throw new Error(`npm ${words.join(' ')} failed:\n${(error as { stdout: Buffer }).stdout}`)
+  }
+}
+
+export type Program = Awaited<ReturnType<typeof run>>
+/** Starts a component of a made app, the way the cluster does. It ends with the test. */
+export async function run(t: { after: (work: () => unknown) => void }, place: string, component: string, environment: Record<string, string> = {}) {
+  const program = spawn(process.execPath, ['src/main.ts', component], { cwd: place, env: { PATH: process.env.PATH, PORT: '0', CALLBACK_PORT: '0', ...environment }, stdio: ['ignore', 'pipe', 'inherit'] })
+  t.after(() => program.kill('SIGKILL'))
+  const lines: Record<string, any>[] = []
+  createInterface(program.stdout).on('line', line => lines.push(JSON.parse(line)))
+  const ended = once(program, 'exit').then(([code]) => code as number)
+  const until = async (what: string, look: () => boolean, seconds = 20) => {
+    for (const end = Date.now() + seconds * 1000; !look(); await wait(20)) if (Date.now() > end) throw new Error(`${component}: not seen in ${seconds} s: ${what}\n${lines.map(line => JSON.stringify(line)).join('\n')}`)
+  }
+  const line = (event: string) => until(event, () => lines.some(one => one.event === event))
+  const address = (door = 0) => `http://127.0.0.1:${lines.filter(one => one.event === 'ready')[door].port}`
+  return { lines, ended, line, until, address, stop: () => program.kill('SIGTERM'), kill: () => program.kill('SIGKILL') }
+}
+
+/** A server in Docker on a free port of this computer. It goes with the test. */
+export async function server(image: string, port: number, environment: Record<string, string>, command: string[] = [], files: Record<string, string> = {}): Promise<string> {
+  const name = `golden-paths-test-${randomBytes(4).toString('hex')}`
+  const place = mkdtempSync(join(folder, 'server-'))
+  for (const [file, text] of Object.entries(files)) writeFileSync(join(place, file), text)
+  after(() => { execFileSync('docker', ['rm', '--force', name], { stdio: 'ignore' }) })
+  execFileSync('docker', ['run', '--detach', '--name', name, '--memory', '512m', '--publish', `127.0.0.1::${port}`,
+    ...Object.entries(environment).flatMap(([key, value]) => ['--env', `${key}=${value}`]), ...Object.keys(files).flatMap(file => ['--volume', `${join(place, file)}:/files/${file}:ro`]), image, ...command], { stdio: 'pipe' })
+  return execFileSync('docker', ['port', name, String(port)]).toString().trim().split('\n')[0]
+}
+
+const imageOf = (type: string, name: string) => readFileSync(`types/${type}.yaml`, 'utf8').split('\n').find(line => line.includes(`${name}:`) || line.includes(`${name}@`))!.trim().split(' ')[1]
+
+/** An empty PostgreSQL, from the image that stands in our type. */
+export async function postgres(): Promise<string> {
+  const address = await server(imageOf('database-1.6.2', 'postgresql'), 5432, {}, ['bash', '/files/start.sh'], {
+    'start.sh': "initdb -D /tmp/db -U app --auth=trust > /dev/null && echo 'host all all all trust' >> /tmp/db/pg_hba.conf && exec postgres -D /tmp/db -c 'listen_addresses=*' -c fsync=off -c lock_timeout=10s\n"
+  })
+  return `postgresql://app:none@${address}/postgres`
+}
+
+/** A topic with one place for a worker, and for each user only what our type allows it. */
+export async function topic(name: string, sender: string, worker: string): Promise<{ sender: string; worker: string; setup: NatsConnection }> {
+  const may = (user: string, more: string[] = []) => ({ user, password: 'none', permissions: { publish: { allow: [name, '$JS.API.INFO', `$JS.API.STREAM.INFO.${name}`, ...more] }, subscribe: { allow: ['_INBOX.>'] } } })
+  const users = [{ user: 'setup', password: 'none' }, may(sender), may(worker, [`$JS.API.CONSUMER.INFO.${name}.${worker}`, `$JS.API.CONSUMER.MSG.NEXT.${name}.${worker}`, `$JS.ACK.${name}.${worker}.>`, `$JS.ACK.*.*.${name}.${worker}.>`])]
+  const address = await server(imageOf('topic-1.2.0', '/nats'), 4222, {}, ['--config', '/files/nats.conf'], { 'nats.conf': JSON.stringify({ listen: '0.0.0.0:4222', jetstream: { store_dir: '/tmp/data' }, authorization: { users } }) })
+  const setup = await connect({ servers: address, user: 'setup', pass: 'none', waitOnFirstConnect: true })
+  after(() => setup.close())
+  const manager = await jetstreamManager(setup)
+  await manager.streams.add({ name, subjects: [name], duplicate_window: 120e9 })
+  await manager.streams.add({ name: 'put-aside', subjects: [`$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.${name}.*`] })
+  await manager.consumers.add(name, { durable_name: worker, ack_policy: 'explicit', deliver_policy: 'new', ack_wait: 30e9, max_deliver: 5 })
+  return { sender: `nats://${sender}:none@${address}`, worker: `nats://${worker}:none@${address}`, setup }
+}

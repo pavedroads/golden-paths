@@ -2,11 +2,11 @@
 
 Purpose of the app
 
-It belongs to the team starter-team. Who may call it stands in [app.yaml](app.yaml) under `openTo`, and what it promises stands in [openspec/](openspec/).
+It belongs to the team starter-team. Who may call it stands in [app.yaml](app.yaml), and what it promises stands in [openspec/](openspec/).
 
 ## Try it
 
-You need Node 26.
+You need Node 26, and Docker for the last command.
 
 ```sh
 npm ci
@@ -24,9 +24,11 @@ Let the app greet somebody. It takes ten minutes, and you see every part once.
 
    ```md
    ### Requirement: It greets
+
    `GET /hello/<name>` SHALL greet whoever is named.
 
    #### Scenario: Yuki says hello
+
    - **WHEN** somebody calls `GET /hello/Yuki`
    - **THEN** the answer is `Hello, Yuki`
    ```
@@ -45,15 +47,16 @@ Let the app greet somebody. It takes ten minutes, and you see every part once.
    ```ts
    'GET /hello/:name': { action: 'anybody', answer: ({ path }) => ({ body: { message: `Hello, ${path.name}` } }) },
    ```
-4. **Send it.** Make a branch, push it, and open a pull request. The page of the pull request has the address of a preview.
+4. **Send it.** Make a branch, push it, and open a pull request. Its page has the address of a preview.
 
 ## What next
 
 | You want | Do this |
 |---|---|
 | Another app may call you | Give the route an action, such as `read`, and write `openTo: {merchant-app: [read]}` in `app.yaml` |
-| Call another app | `calls: [payments]` in `app.yaml`, then `call('payments', 'GET /holds/r-17')` from `src/platform/calls.ts` |
-| Keep something | `pave app add db --type database`, then a file in [tables/](tables/), then `query(...)` from `src/platform/database.ts` |
+| Call another app | `calls: [payments]` in `app.yaml`, then `call('payments', 'GET /holds/r-17')` |
+| Keep something | `pave app add db --type database`, a file in [tables/](tables/), then `query(...)` |
+| A call that comes twice does its work once | `answer: call => answerOnce(call, async query => { ... })` |
 | Do work later, or at night | `pave app add sender --type worker`, or `pave app add tidy --type job` |
 
-How to run it: [docs/run.md](docs/run.md). When it fails: [docs/when-it-fails.md](docs/when-it-fails.md).
+How to run it: [docs/run.md](docs/run.md). When it fails: [docs/when-it-fails.md](docs/when-it-fails.md). What speaks with the platform: [src/platform/](src/platform/).
