@@ -30,7 +30,7 @@
 - [ ] 4.2 Write the first requirement of an app with the test that plays it, `AGENTS.md`, and the two pages in `docs/`. OpenSpec's own strict check passes in a new app, and a test runs every command on these pages there.
 - [ ] 4.3 Write the first steps for a database, and its test data. Start two copies of an app at once, and see that each step ran once. Then see that `pave app run` makes the same tables on a laptop.
 - [ ] 4.4 Send a first call. See that the page of the app shows it with its trace, and that an api for agents answers in MCP.
-- [ ] 4.5 Let an `api` ask who calls, in both languages. A test shows it a pass for this app, for another app, from an app that `openTo` does not name, for something it may not do, one that has ended, one signed by somebody else, and none. Only the first gets in, and each no names the line that would open it. Then the same once on a real cluster, with a pass that the cluster gave.
+- [ ] 4.5 Let an `api` ask who calls, in both languages. A test shows it a pass for this app, for another app, from an app that `openTo` does not name, for something it may not do, one that has ended, one signed by somebody else, and none. Only the first gets in, and a 403 names the line that would open it. Then the same once on a real cluster, with a pass that the cluster gave.
 - [ ] 4.6 Send one message twice, and run one job twice. The test sees the work done once, and nothing changed by the second run.
 
 ## 5. The paths and their night run
