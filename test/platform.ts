@@ -1,6 +1,7 @@
 // The starter code against real servers: PostgreSQL and NATS from the images in our types, and programs that start and stop like in a cell.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
@@ -87,9 +88,10 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     // LISTEN_ON: only this address of the computer answers. Without it every one does.
     const other = (program: Awaited<ReturnType<typeof run>>) => fetch(`${program.address().replace('127.0.0.1', '127.0.0.2')}/health`)
     await assert.rejects(other(api))
-    const open = await run(t, app, 'api', { LISTEN_ON: '0.0.0.0' })
-    await open.line('ready')
-    assert.equal((await other(open)).status, 200)
+    const there = await run(t, app, 'api', { LISTEN_ON: '127.0.0.2' })
+    await there.line('ready')
+    assert.equal((await other(there)).status, 200)
+    await assert.rejects(fetch(`${there.address()}/health`))
   })
 
   test(`${language}: an api that is open to agents and looks at no key does not start`, async t => {
@@ -151,7 +153,8 @@ export async function playPlatform(language: Answers['language']): Promise<void>
       const key = request.headers['idempotency-key'] as string
       holds.push(key)
       reply.writeHead(key === 'pay-no' ? 500 : away ? 503 : 200).end('{}')
-    }).listen(0)
+    }).listen(0, '127.0.0.1')
+    await once(outside, 'listening')
     t.after(() => outside.close())
     const other = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`
     const more = { DB_URL, PAYMENTS_URL: other, OTEL_EXPORTER_OTLP_ENDPOINT: other }

@@ -12,15 +12,16 @@ let port = 18_100
 /** Starts the app as the cluster does: one word, the name of the component, and settings. */
 async function start(component: string, settings: Record<string, string> = {}) {
   const at = String(++port)
-  const app = spawn(process.execPath, [main, component], { env: { PORT: at, VERSION: 'v1.0.0', ...settings }, stdio: ['ignore', 'pipe', 'inherit'] })
+  const app = spawn(process.execPath, [main, component], { env: { PORT: at, LISTEN_ON: '127.0.0.1', VERSION: 'v1.0.0', ...settings }, stdio: ['ignore', 'pipe', 'inherit'] })
   running.push(app)
   await once(app.stdout!, 'data')
-  return { app, get: (path: string, ms = 2000) => fetch(`http://127.0.0.1:${at}${path}`, { signal: AbortSignal.timeout(ms) }) }
+  return { app, at, get: (path: string, ms = 2000) => fetch(`http://127.0.0.1:${at}${path}`, { signal: AbortSignal.timeout(ms) }) }
 }
 
 test('it answers with its version, and knows which calls came twice', async () => {
-  const { get } = await start('api')
+  const { at, get } = await start('api')
   assert.equal((await get('/health')).status, 200)
+  await assert.rejects(fetch(`http://127.0.0.2:${at}/health`), 'LISTEN_ON says 127.0.0.1, so no other address answers')
   for (const number of ['a', 'b', 'a']) assert.deepEqual(await (await get(`/call/${number}`)).json(), { version: 'v1.0.0' })
   assert.deepEqual(await (await get('/seen')).json(), { version: 'v1.0.0', calls: 2, twice: 1 })
 })
