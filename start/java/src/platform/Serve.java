@@ -83,7 +83,8 @@ public final class Serve {
             return new Known(one.getKey(), words[0], Pattern.compile(words[1].replaceAll("\\{(\\w+)}", "(?<$1>[^/]+)")), one.getValue());
         }).toList();
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(Integer.parseInt(port)), 0);
+        // On a laptop pave says 127.0.0.1 here, so nobody else in a café reaches the app. In a cluster the wall around the app does that.
+        HttpServer server = HttpServer.create(new InetSocketAddress(settingOr("LISTEN_ON", "0.0.0.0"), Integer.parseInt(port)), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", exchange -> {
             try (exchange) {
