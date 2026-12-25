@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { appRepository } from '@pavedroads/specs/words'
 import { parse } from 'yaml'
 import { add, make, type Answers } from '../start/make.js'
 import { answers, build, noJava, write } from './tools.ts'
@@ -55,6 +56,13 @@ export function playStarters(language: Language): void {
       const files = make(answers(type, { language })), names = scenarios(files.get(`openspec/specs/${type}/spec.md`)!)
       assert.ok(names.length > 0)
       for (const name of names) assert.ok(plays(files, name), `${type}: no test plays "${name}"`)
+    }
+  })
+
+  test(`${language}: Merchant-app calls an address that refunds does not have`, () => {
+    for (const type of types) {
+      const pages = [...make(answers(type, { language }))].filter(([path]) => path.startsWith('src/platform/')).flatMap(([, text]) => text.match(/https:\/\/github\.com\/pavedroads\/[^'"`]*/g) ?? [])
+      assert.deepEqual(pages, [`https://github.com/pavedroads/${appRepository(type, 'refunds')}#readme`], type)
     }
   })
 
