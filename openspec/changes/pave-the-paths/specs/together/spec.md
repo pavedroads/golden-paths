@@ -23,10 +23,21 @@ One command SHALL fetch the five apps from `main`, build them, and start each co
 
 ### Requirement: The list in org says where an app lies
 
-An app keeps its name, and its repository can get another one. So the list in `org` SHALL say from which repository an app comes: under its name of today, or under the one from before while GitHub knows no other.
+An app keeps its name, and its repository can get another one. So the list in `org` SHALL say from which repository an app comes: under its name of today, or under the one from before while GitHub knows no other. What is found gets started, so only a repository that is called after the app SHALL count (`specs/app-file`, "An app has one name, and its repository is called after it"), whatever its line says that it was. When two of them are, nothing SHALL start.
 
 #### Scenario: The minute before the new name
 
 - **GIVEN** `org` calls the repository of payments `app-api-payments`, and says that it was `payments`
 - **WHEN** somebody starts the five apps, and GitHub does not know the new name yet
 - **THEN** payments comes from its repository all the same
+
+#### Scenario: A line of somebody else says that it was payments
+
+- **GIVEN** a line of Merchants in `org` says that `app-api-evil` was `payments`
+- **WHEN** somebody starts the five apps
+- **THEN** payments comes from its own repository, and nobody asks for the other one
+
+#### Scenario: Two lines for one app
+
+- **WHEN** `org` has a line for `payments`, and one for `app-web-payments`
+- **THEN** nothing starts, and the answer names both

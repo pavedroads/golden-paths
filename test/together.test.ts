@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
+import { appOf, appRepository, componentTypes } from '@pavedroads/specs/words'
 
 const folder = mkdtempSync(join(tmpdir(), 'golden-paths-together-'))
 after(() => rmSync(folder, { recursive: true, force: true }))
@@ -50,6 +51,33 @@ test('The minute before the new name', () => {
   assert.ok(minute.asked.includes('https://codeload.github.com/pavedroads/app-api-payments/tar.gz/refs/heads/main'), 'the name of today is asked first')
   assert.ok(later.asked.every(address => !address.includes('/payments/')), 'and then nobody asks for the old one, which somebody else could have by now')
   assert.match(readFileSync(join(folder, 'apps/payments/app.yaml'), 'utf8'), /^name: payments$/m)
+})
+
+test('A line of somebody else says that it was payments', () => {
+  const theirs = 'app-api-evil: {team: merchants, was: payments}\n', there = { ...github(OLD), 'app-api-evil': 'payments' }
+  for (const list of [theirs + listed, theirs + renamed]) {
+    const { said, asked, why } = start(list.includes('app-api-payments') ? { ...github(NEW), 'app-api-evil': 'payments' } : there, list)
+    assert.equal(said, all.said, why)
+    assert.ok(asked.every(address => !address.includes('evil')), 'nobody asks for that repository')
+  }
+  assert.match(start(there, theirs + listed.replace('payments: checkout\n', '')).why, /has none for payments/)
+})
+
+test('Two lines for one app', () => {
+  for (const [list, there] of [[`app-web-payments: merchants\n${listed}`, OLD], [`${renamed}app-web-payments: {team: merchants, was: payments}\n`, NEW]] as const) {
+    const { said, why } = start({ ...github([...there]), 'app-web-payments': 'payments' }, list)
+    assert.equal(said, '')
+    assert.match(why, /has two for payments: (app-web-payments and payments|app-api-payments and app-web-payments)\./)
+  }
+})
+
+test('a repository is called after its app here as everywhere else', async () => {
+  const { repositoryOf } = await import(join(folder, 'src/apps.ts'))
+  const forms = [...['api', 'web', 'worker', 'job', 'custom', 'foo', 'API', 'app-web', 'practice', ''].map(type => `app-${type}-refunds`), 'refunds', 'Refunds', 'app-refunds', 'my-app-api-refunds', 'app-api-refunds-2', 'app-api-refunds\n', 'team-refunds']
+  for (const name of [...forms, ...componentTypes.map(type => appRepository(type, 'refunds'))]) {
+    if (appOf(name) === 'refunds') assert.deepEqual(repositoryOf('refunds', { [name]: 'merchants' }), [name])
+    else assert.throws(() => repositoryOf('refunds', { [name]: { team: 'merchants', was: 'refunds' } }), /has none for refunds/, name)
+  }
 })
 
 test('Yuki has a clone of refunds', () => {
