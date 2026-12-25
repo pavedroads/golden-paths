@@ -26,6 +26,8 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 **The five apps of the demo are in Node** (`--language node`), because Java needs more memory than the machine has left (`clusters/demo-machine`). The practice app takes both in turn, so both stay proven.
 
+**The five apps on one laptop** (`practice/together`) follow from their five files `app.yaml`, by the rules of the clusters. The list in `org` says where each one lies, because a repository can get another name (`was`), and an app can't. Looked at: asking for the old name only, since GitHub leads on to the new one. It does so until somebody makes a new repository with the old name.
+
 **Practice names.** At night nobody is there to say yes, and no robot may say it. So names with `practice-` are a world of their own.
 - `pave-approval` gives the practice yes by itself, and `approval` ends as neutral.
 - Each night today's starter code goes into the practice app that stays, as a change, up to staging.

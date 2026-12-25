@@ -40,12 +40,13 @@ test('A thousand payments by twenty at a time, while everything goes wrong: ever
   assert.ok(presses > came, 'nobody noticed any trouble, so this test proves nothing')
 })
 
-test('Each café sees on its page what is on its way, also with hundreds of payments', async () => {
+test('Each café sees on its page what is on its way after our fee, also with hundreds of payments', async () => {
   const { payments, refunds } = await untilQuiet(60)
   for (const { business, look } of cafes.map(cafe => ({ business: cafe.business, look: () => cafe.look('/money') }))) {
     const mine = <T extends { business: string; state: string; amount: number }>(all: T[], ...states: string[]) => sum(all.filter(one => one.business === business && states.includes(one.state)))
     assert.ok(payments.filter(one => one.business === business).length >= CUSTOMERS / cafes.length)
-    assert.equal(/<p class="big">([^<]+)</.exec((await look())!.text)?.[1], pounds(mine(payments, 'taken') - mine(refunds, 'done')))
+    const fees = sum(payments.filter(one => one.business === business && one.state === 'taken').map(one => ({ amount: one.fee! })))
+    assert.equal(/<p class="big">([^<]+)</.exec((await look())!.text)?.[1], pounds(mine(payments, 'taken') - fees - mine(refunds, 'done')))
   }
 })
 

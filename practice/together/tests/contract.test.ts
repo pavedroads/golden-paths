@@ -48,7 +48,8 @@ test('A refund: first asked, a moment later done, and the same key gives the sam
   assert.deepEqual(await ask('refunds', 'POST /refunds', wish), { status: 200, body: first.body })
   assert.equal((await until(() => ask('refunds', `GET /refunds/${refund}`, { as: 'merchant-app-web' }), ({ body }) => body.state === 'done')).body.amount, 500)
   assert.equal((await ask('refunds', `GET /refunds?business=${business}`, { as: 'merchant-app-assistant' })).body.refunds.length, 1)
-  assert.deepEqual(await ask('payouts', `GET /payouts?business=${business}`, { as: 'merchant-app-web' }), { status: 200, body: { payouts: [] } })
+  // Of 1228 we owe 500 less, as soon as the ledger has heard of it.
+  assert.deepEqual(await until(() => ask('payouts', `GET /payouts?business=${business}`, { as: 'merchant-app-web' }), ({ body }) => body.owed !== 1228), { status: 200, body: { payouts: [], owed: 728 } })
 })
 
 test('Each no has the right number, and says what happened and where to read on', async () => {

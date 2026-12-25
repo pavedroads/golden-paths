@@ -26,14 +26,14 @@ Open the address of merchant-app, sign a café up with a number such as `INV-000
 
 ## With your own copy of an app
 
-An app that you change just now, or that is not ready on `main` yet: put your copy into a folder, under its own name, and say where that folder is.
+An app that you change just now, or that is not ready on `main` yet: put your copy into a folder, and say where that folder is. What you call the copy does not matter, because its `app.yaml` says which app it is.
 
 ```sh
 git clone --branch <branch> https://github.com/pavedroads/refunds ~/mine/refunds
 APPS=~/mine npm run up
 ```
 
-What lies in that folder is taken from there, and every other app from `main`. It prints which is which.
+What lies in that folder is taken from there, and every other app from `main`. It prints which is which. Two copies of one app are one too many: then nothing starts, and it names both.
 
 If an app has only its starter code on `main`, `npm run up` names it and starts nothing, because the others can't work without it. The code is then in an open pull request of that app: clone its branch, as above.
 
@@ -80,4 +80,4 @@ At the end of the day and of the storm, `daily-check` says that the bank has exa
 
 ## How it works
 
-Nothing here says how the apps fit together. Everything follows from their five files `app.yaml`, by the same rules as in the clusters: which component gets which address, setting, secret and login, and who may come in by which door. A line that is missing in an `app.yaml` is missing here too. [src/](src/) reads the five files, builds the images, and writes one file for Docker Compose. Which PostgreSQL, NATS and SeaweedFS it takes stands in our newest [types](../../types/).
+Nothing here says how the apps fit together, or where they lie. The [list of all our repositories](https://github.com/pavedroads/org/blob/main/repositories.yaml) says from which one each app comes. An app keeps its name for good, and its repository can get another one: then the list says both, and either is found. Everything else follows from the five files `app.yaml`, by the same rules as in the clusters: which component gets which address, setting, secret and login, and who may come in by which door. A line that is missing in an `app.yaml` is missing here too. [src/](src/) reads the five files, builds the images, and writes one file for Docker Compose. Which PostgreSQL, NATS and SeaweedFS it takes stands in our newest [types](../../types/).

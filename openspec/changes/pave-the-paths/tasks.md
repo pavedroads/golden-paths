@@ -75,3 +75,10 @@
   - Open: it waits for somebody who does not know the app.
 - [ ] 6.2 Let two teams finish each path without our help. Check both run records, and only then open the path to everybody. After a quarter ask the three product teams whether they would choose the paths again, and see that the page shows each answer.
   - Open: it waits for two teams of real people.
+
+## 7. The five apps on one laptop
+
+- [x] 7.1 Start all five with one command. Play a day, a storm in which each program is switched off once, and what one app asks another one. It passes when the books of all apps and of the partners match, name by name and penny by penny.
+  - Seen on 25 December: all 19 tests, with the five apps as they stood on `main`.
+- [ ] 7.2 Let `org` give the five repositories new names. See that all five apps start while GitHub knows only the old names, and that they start afterwards.
+  - Seen on 25 December with a changed copy of the list: GitHub had none of the new names, and all 19 tests passed. Open: the same after the new names.
