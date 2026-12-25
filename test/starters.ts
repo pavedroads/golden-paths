@@ -40,7 +40,7 @@ export function playStarters(language: Language): void {
     const files = make(answers(type, { language }))
     assert.deepEqual([...make(answers(type, { language }))], [...files], 'the same answers give the same files')
     for (const [path, text] of files) assert.doesNotMatch(text, /starter-|Purpose of the app/, path)
-    for (const path of ['app.yaml', '.github/CODEOWNERS', 'docs/run.md', 'docs/when-it-fails.md', `openspec/specs/${type}/spec.md`, 'AGENTS.md', 'README.md', 'LICENSE']) assert.ok(files.has(path), `${path} is missing`)
+    for (const path of ['app.yaml', '.github/CODEOWNERS', 'docs/run.md', 'docs/when-it-fails.md', `openspec/specs/${type}/spec.md`, 'AGENTS.md', 'README.md', 'LICENSE', '.gitattributes']) assert.ok(files.has(path), `${path} is missing`)
     assert.equal(files.get('.github/workflows/ci.yml')!.trimEnd().split('\n').length, 13)
     assert.match(files.get('Dockerfile')!, DOCKERFILE[language])
     const app = parse(files.get('app.yaml')!)
