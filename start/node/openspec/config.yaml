@@ -1,0 +1,10 @@
+schema: spec-driven
+
+context: |
+  The app starter-app of Paved Roads. Owner: starter-team. app.yaml says what it is for and who may use it.
+  Write plain, short English that somebody new understands.
+
+rules:
+  specs:
+    - One behaviour in each requirement, with a scenario that somebody else could play
+    - A test in tests/ has the same name as the scenario, and plays it

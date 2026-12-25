@@ -1,0 +1,48 @@
+// Makes a finished app from the answers. Pave does this for `pave app create` and `pave app add`; by hand:
+//   node start/make.js /tmp/refunds name=refunds owner=checkout "purpose=Gives a customer their money back" tier=critical data=confidential type=api language=node
+// The same answers give the same files, letter for letter.
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { parse } from 'yaml'
+
+/** The words in our files, and the answer that takes the place of each. */
+const WORDS = { 'starter-app': 'name', 'starter-team': 'owner', 'Purpose of the app': 'purpose', 'starter-tier': 'tier', 'starter-data': 'data', 'starter-type': 'component' }
+const NOT_TAKEN = ['node_modules', 'build', 'target', 'types']
+
+/** @param {string} folder @param {string[]} [without] @returns {[string, string][]} */
+const read = (folder, without = []) => readdirSync(folder, { withFileTypes: true, recursive: true })
+  .filter(file => file.isFile())
+  .map(file => relative(folder, join(file.parentPath, file.name)))
+  .filter(path => !without.includes(path.split('/')[0]))
+  .sort()
+  .map(path => [path, readFileSync(join(folder, path), 'utf8')])
+
+/** @param {string} path @param {string} text @param {Record<string, string>} answers */
+const fill = (path, text, answers) => text.replace(new RegExp(Object.keys(WORDS).join('|'), 'g'), word => {
+  const answer = answers[/** @type {keyof typeof WORDS} */ (WORDS)[/** @type {keyof typeof WORDS} */ (word)]]
+  // In YAML a sentence with a colon, a quote or a # needs quotes around it.
+  return word === 'Purpose of the app' && path.endsWith('.yaml') && !/^[A-Za-z][\w ,.;()/'’-]*$/.test(answer) ? JSON.stringify(answer) : answer
+})
+
+/** Every file of a new app. @type {import('./make.d.ts').make} */
+export function make({ language, type, ...answers }, start = import.meta.dirname) {
+  const files = new Map([...read(join(start, language), NOT_TAKEN), ...read(join(start, language, 'types', type))])
+  return new Map([...files].map(([path, text]) => [path, fill(path, text, { ...answers, component: type })]))
+}
+
+/** The files and the lines of app.yaml that one more component needs. @type {import('./make.d.ts').add} */
+export function add({ language, type, component, name }, start = import.meta.dirname) {
+  const files = new Map(read(join(start, language, 'types', type))
+    .map(([path, text]) => [path.replace(new RegExp(`(^|/)${type}(?=[./])`), `$1${component}`), fill(path, text, { name, component })]))
+  const app = parse(files.get('app.yaml') ?? '')
+  files.delete('app.yaml')
+  return { files, component: app.components[component], resources: app.resources ?? {} }
+}
+
+if (import.meta.main) {
+  const [folder, ...answers] = process.argv.slice(2)
+  for (const [path, text] of make(Object.fromEntries(answers.map(answer => answer.split(/=(.*)/s))))) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true })
+    writeFileSync(join(folder, path), text)
+  }
+}

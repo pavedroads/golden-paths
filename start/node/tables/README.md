@@ -1,0 +1,10 @@
+# Tables
+
+One file for each step, in the order of the numbers: `0001-refunds.sql`, `0002-refunds-have-a-reason.sql`. When the app starts, it runs each new step once, before it takes calls. It does nothing here as long as `app.yaml` has no database.
+
+- **A step that ran is never changed.** Write the next one.
+- **Each step has to suit the version before it too.** Both versions run side by side during a release, and the older one may come back. So add first. Take away what nobody uses any more one release later.
+- **A step is quick.** One that waits longer than ten seconds for a table stops, and the new version does not start. The old one goes on.
+- `test-data.sql` is for your laptop only. `pave app run` puts it into a new database. Invent every name in it.
+
+A test in `tests/platform.test.ts` stops a step that would break the version before.
