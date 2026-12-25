@@ -78,7 +78,8 @@ export async function work(topic: string, take: (message: any, key: string) => P
         } catch (error) {
           const ours = !await databaseAnswers()
           if (!ours && !(error instanceof NoAnswer && !error.mistake)) return fail(message, key, error)
-          print(ours ? 'waits for the database' : 'waits for an answer', { topic, key, called: (error as NoAnswer).called, level: 'warning' })
+          const { called, code } = error as NoAnswer          // the code says what came instead of an answer, such as 503
+          print(ours ? 'waits for the database' : 'waits for an answer', { topic, key, called, code, level: 'warning' })
         }
         await Promise.race([wait(5000), asked.promise])
       }

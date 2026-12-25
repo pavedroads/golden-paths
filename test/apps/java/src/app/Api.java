@@ -5,6 +5,7 @@ import java.util.Map;
 import platform.Component;
 import platform.Keys;
 import platform.Outbox;
+import platform.Refused;
 import platform.Serve;
 import platform.Serve.Answer;
 import platform.Serve.Route;
@@ -26,7 +27,10 @@ public class Api implements Component {
                 return Answer.of(201, Map.of("refund", id));
             }))
         ));
-        Serve.servePartners(Map.of("POST /callbacks/card-processor", new Route("reply", call -> Answer.of(inOrder("caller", call.caller(), "letters", call.raw().length)))));
+        Serve.servePartners(Map.of("POST /callbacks/card-processor", new Route("reply", call -> {
+            if (call.raw().length == 0) throw new Refused(401, "This signature is not theirs.");          // plays a wrong one
+            return Answer.of(inOrder("caller", call.caller(), "letters", call.raw().length));
+        })));
     }
 
     private static Map<String, Object> inOrder(Object... words) {

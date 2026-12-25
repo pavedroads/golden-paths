@@ -147,7 +147,7 @@ public final class Topic {
                         taken.fail(error);
                         return null;
                     }
-                    Lines.print(ours ? "waits for the database" : "waits for an answer", "topic", topic, "key", key, "called", away == null ? null : away.called, "level", "warning");
+                    Lines.print(ours ? "waits for the database" : "waits for an answer", "topic", topic, "key", key, "called", away == null ? null : away.called, "code", away == null ? null : away.code, "level", "warning");
                 } while (!stopping.await(5, TimeUnit.SECONDS));
                 message.nak();          // another copy, or the next program, goes on with it at once
             } finally {

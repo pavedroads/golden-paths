@@ -72,7 +72,8 @@ export async function serve(routes: Record<string, Route>, { port, who, agentOf,
         const { status: number, message, page } = error instanceof Refused ? error : await sorry(error)
         status = send(reply, { status: number, body: { message, page } })
       }
-      print('call', { method: request.method, route: route?.name, status, ms: Date.now() - start, caller })
+      // With 401 nobody has shown who they are, whatever name the address says.
+      print('call', { method: request.method, route: route?.name, status, ms: Date.now() - start, caller: status === 401 ? 'nobody' : caller })
     }, request.headers.traceparent as string | undefined)
   })
 
