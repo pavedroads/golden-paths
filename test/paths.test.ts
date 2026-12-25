@@ -81,7 +81,7 @@ test('The registry is down', () => {
 })
 
 test('a plan is no run, and nobody practises on an app that people need', () => {
-  const plan = walk('start-an-app', 'practice-2027-01', { 'app create': { would: ['repository pavedroads/practice-2027-01'] } }, '--plan')
+  const plan = walk('start-an-app', 'practice-2027-01', { 'app create': { would: ['repository pavedroads/app-api-practice-2027-01'] } }, '--plan')
   assert.deepEqual([plan.exit, plan.result.kept, plan.typed.length], [0, undefined, 1])
   const real = walk('ship-a-change', 'refunds', {})
   assert.deepEqual([real.exit, real.typed], [1, ['']], 'pave was never asked')

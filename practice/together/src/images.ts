@@ -43,6 +43,6 @@ async function partners(place: string): Promise<(name: string) => number> {
 /** Another repository of ours: your own clone, or what stands on `main`. */
 async function other(repository: string, place: string, own?: string): Promise<string> {
   if (own) return own
-  await fetchMain(repository, `${place}/${repository}`)
+  await fetchMain([repository], `${place}/${repository}`)
   return `${place}/${repository}`
 }

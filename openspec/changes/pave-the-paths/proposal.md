@@ -21,6 +21,7 @@ A team with an idea waits for days, and then sets up what every other team has s
 - `resource-types`: what database, topic and files promise, what is copied, the sizes, and how one ends
 - `starter-code`: what `pave app create` puts into a repository, in Java and in Node
 - `paths`: the three paths with their promises, the night run, 99 of 100, the figures of each month, the next path, and when we stop
+- `together`: the five apps of the demo on one laptop, and where each one comes from
 
 ### Modified Capabilities
 
