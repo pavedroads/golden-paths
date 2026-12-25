@@ -171,7 +171,7 @@ spec:
                   type: RuntimeDefault
               containers:
                 - name: main
-                  image: docker.io/chrislusf/seaweedfs:4.59@sha256:0ae9cc12ad39b7e8a6dcbe492051e4087cb260dc42c6dbcf006eca3a81a94c44
+                  image: store.pavedroads.internal/pavedroads/images/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
                   command: ["sh", "/etc/files/start.sh"]
                   env: |
                     ${[
@@ -201,7 +201,7 @@ spec:
                     - {name: tmp, mountPath: /tmp}
                     - {name: config, mountPath: /etc/files, readOnly: true}
                 - name: copy
-                  image: docker.io/rclone/rclone:1.76.1@sha256:4210019c0fae52884a114ea46cff9430ebe50adab4a093a10ee95941e7203417
+                  image: store.pavedroads.internal/pavedroads/images/rclone@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
                   command: ["sh", "/etc/files/copy.sh"]
                   env: |
                     ${[

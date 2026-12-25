@@ -164,7 +164,7 @@ spec:
                   type: RuntimeDefault
               containers:
                 - name: main
-                  image: docker.io/library/nats:2.15.4-alpine@sha256:b88c8eef9987be4f8a0f6e0e352959f17672557f6d7dd950f007a9533a75a389
+                  image: store.pavedroads.internal/pavedroads/images/nats@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
                   args: ["--config", "/etc/topic/nats.conf"]
                   env: |
                     ${[{"name": "SETUP_PASSWORD", "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + ".setup", "key": "password"}}}]
@@ -189,7 +189,7 @@ spec:
                     - {name: data, mountPath: /data}
                     - {name: config, mountPath: /etc/topic, readOnly: true}
                 - name: setup
-                  image: docker.io/natsio/nats-box:0.20.2@sha256:3107e476ce3660cf1f881422a40d43b623fa9fcd5c954ba5bb9400c57c623b48
+                  image: store.pavedroads.internal/pavedroads/images/nats-box@sha256:5162fca0f56ebe6f78e612e1ded143ce978e088393476033020e6251358dba6f
                   # The image starts what it is given, so its own start command stays.
                   args: ["sh", "/etc/topic/setup.sh"]
                   env:
@@ -217,7 +217,7 @@ spec:
                     - {name: tmp, mountPath: /tmp}
                     - {name: config, mountPath: /etc/topic, readOnly: true}
                 - name: figures
-                  image: docker.io/natsio/prometheus-nats-exporter:0.20.3@sha256:d6d0dcd75f37d6703638ab843f7e886e4f580a4fc284417d669098f3a4107e5f
+                  image: store.pavedroads.internal/pavedroads/images/nats-exporter@sha256:4b8ddc1c86fec360b5cd3d5e1fbc6fb52bdafd5805bba3901cc52926538af255
                   args: ["-port", "7777", "-varz", "-jsz", "consumers", "http://127.0.0.1:8222"]
                   ports:
                     - name: figures
