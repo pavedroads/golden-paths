@@ -6,7 +6,7 @@ It belongs to the team starter-team. Who may call it stands in [app.yaml](app.ya
 
 ## Try it
 
-You need Java 25 and Maven, and Docker for the last command.
+You need Java 25 and Maven. The last command also needs Docker and [`pave`](https://github.com/pavedroads/pave/blob/main/docs/install.md).
 
 ```sh
 mvn verify
