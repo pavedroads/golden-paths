@@ -50,7 +50,8 @@ test('no program is started with a command, a file over it, or a command as its 
   for (const { name, type } of files.filter(file => PROGRAMS.includes(file.type.metadata.name.slice(6)))) for (const one of containers(type.spec)) {
     assert.equal(one.command, undefined, name)
     assert.ok(!JSON.stringify([one.startupProbe, one.readinessProbe, one.livenessProbe]).includes('"exec"'), name)
-    assert.deepEqual(one.volumeMounts.map((mount: any) => mount.mountPath), ['/tmp'], name)
+    const mounts = [...String(one.volumeMounts).matchAll(/"mountPath": "([^"]+)"/g)].map(found => found[1])
+    assert.deepEqual(mounts, ['/tmp', '/run/passes'], name)
   }
 })
 
@@ -70,4 +71,13 @@ test('no type uses a word that belongs to the language of the rules', () => {
 test('a number of the cell file is made whole before we count with it', () => {
   // OpenRiti hands every number over with a point, and its language does not multiply that with a whole one.
   for (const { name, text } of files) assert.doesNotMatch(text, /\$\{[^}]*(?<!int\()\b(parameters|environmentConfigs)\.\w+ [*/] /, name)
+})
+
+test('a pass holds for the called app only, for one hour, and never for the cluster itself', () => {
+  for (const { name, type, text } of files.filter(file => PROGRAMS.includes(file.type.metadata.name.slice(6)))) {
+    assert.deepEqual(type.spec.parameters.openAPIV3Schema.properties.passes.default, [], name)
+    const passes = [...text.matchAll(/"serviceAccountToken": (\{[^}]+\})/g)].map(found => found[1])
+    assert.deepEqual(passes, ['{"path": called, "audience": called, "expirationSeconds": 3600}'], name)
+    assert.match(text, /"mountPath": "\/run\/passes", "readOnly": true/, name)
+  }
 })
