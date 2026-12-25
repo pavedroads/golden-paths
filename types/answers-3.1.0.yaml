@@ -13,11 +13,15 @@ spec:
   parameters:
     openAPIV3Schema:
       type: object
-      required: [app, name]
+      required: [app, name, part]
       properties:
         app: {type: string}
         # The name for callers and walls. Two versions side by side share it.
         name: {type: string}
+        # The component's own name, such as api. The account of its programs is called refunds.api, so an app that it calls can read there who calls.
+        part: {type: string}
+        # The apps it calls. For each one the cluster gives it a pass that only this app takes.
+        passes: {type: array, items: {type: string}, default: []}
         health: {type: string, default: /health}
         # Every door this component may knock at. The cell maker fills it from calls, uses and partners.
         reach:
@@ -53,6 +57,8 @@ spec:
         # false until a first release was healthy for ten minutes
         open: {type: boolean, default: false}
         callers: {type: array, items: {type: string}, default: []}
+        # The public keys of this cluster, with which the app checks the pass of whoever calls. Empty: no other app may call it.
+        keys: {type: string, default: ""}
         places: {type: array, items: {type: string}, default: []}
   preRenderValidations:
     - rule: ${size(workload.endpoints) > 0}
@@ -63,7 +69,7 @@ spec:
         apiVersion: v1
         kind: ServiceAccount
         metadata:
-          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          name: '${parameters.app + "." + parameters.part + (metadata.releaseLineName == "" ? "" : ".next")}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         automountServiceAccountToken: false
@@ -95,7 +101,7 @@ spec:
                   "pavedroads.dev/component": parameters.name
                 })}
             spec:
-              serviceAccountName: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+              serviceAccountName: '${parameters.app + "." + parameters.part + (metadata.releaseLineName == "" ? "" : ".next")}'
               automountServiceAccountToken: false
               enableServiceLinks: false
               terminationGracePeriodSeconds: 45
@@ -126,7 +132,8 @@ spec:
                     ${workload.toServicePorts().map(p, {"name": p.name, "containerPort": p.targetPort, "protocol": p.protocol})}
                   envFrom: ${configurations.toContainerEnvFrom()}
                   env: |
-                    ${parameters.uses.map(u, {"name": u.env, "valueFrom": {"secretKeyRef": {"name": u.secret, "key": "url"}}})}
+                    ${parameters.uses.map(u, {"name": u.env, "valueFrom": {"secretKeyRef": {"name": u.secret, "key": "url"}}})
+                      + (environmentConfigs.keys != "" ? [{"name": "CALLER_KEYS", "value": environmentConfigs.keys}] : [])}
                   startupProbe:
                     httpGet:
                       path: ${parameters.health}
@@ -164,13 +171,14 @@ spec:
                     readOnlyRootFilesystem: true
                     capabilities:
                       drop: [ALL]
-                  volumeMounts:
-                    - name: tmp
-                      mountPath: /tmp
-              volumes:
-                - name: tmp
-                  emptyDir:
-                    sizeLimit: 256Mi
+                  volumeMounts: |
+                    ${[{"name": "tmp", "mountPath": "/tmp"}] + (size(parameters.passes) > 0 ? [{"name": "passes", "mountPath": "/run/passes", "readOnly": true}] : [])}
+              # A pass says who calls, holds for one app only and for an hour. The cluster signs it, and writes a fresh one in time.
+              volumes: |
+                ${[{"name": "tmp", "emptyDir": {"sizeLimit": "256Mi"}}] + (size(parameters.passes) > 0 ? [{
+                  "name": "passes",
+                  "projected": {"sources": parameters.passes.map(called, {"serviceAccountToken": {"path": called, "audience": called, "expirationSeconds": 3600}})}
+                }] : [])}
     # Callers use the name of the main line. The name of the second one is for our own test calls.
     - id: service
       template:

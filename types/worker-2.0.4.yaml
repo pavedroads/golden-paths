@@ -11,10 +11,14 @@ spec:
   parameters:
     openAPIV3Schema:
       type: object
-      required: [app, name]
+      required: [app, name, part]
       properties:
         app: {type: string}
         name: {type: string}
+        # The component's own name, such as api. The account of its programs is called refunds.api, so an app that it calls can read there who calls.
+        part: {type: string}
+        # The apps it calls. For each one the cluster gives it a pass that only this app takes.
+        passes: {type: array, items: {type: string}, default: []}
         health: {type: string, default: /health}
         reach:
           type: array
@@ -51,7 +55,7 @@ spec:
         apiVersion: v1
         kind: ServiceAccount
         metadata:
-          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          name: '${parameters.app + "." + parameters.part + (metadata.releaseLineName == "" ? "" : ".next")}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         automountServiceAccountToken: false
@@ -83,7 +87,7 @@ spec:
                   "pavedroads.dev/component": parameters.name
                 })}
             spec:
-              serviceAccountName: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+              serviceAccountName: '${parameters.app + "." + parameters.part + (metadata.releaseLineName == "" ? "" : ".next")}'
               automountServiceAccountToken: false
               enableServiceLinks: false
               terminationGracePeriodSeconds: 60
@@ -149,13 +153,14 @@ spec:
                     readOnlyRootFilesystem: true
                     capabilities:
                       drop: [ALL]
-                  volumeMounts:
-                    - name: tmp
-                      mountPath: /tmp
-              volumes:
-                - name: tmp
-                  emptyDir:
-                    sizeLimit: 256Mi
+                  volumeMounts: |
+                    ${[{"name": "tmp", "mountPath": "/tmp"}] + (size(parameters.passes) > 0 ? [{"name": "passes", "mountPath": "/run/passes", "readOnly": true}] : [])}
+              # A pass says who calls, holds for one app only and for an hour. The cluster signs it, and writes a fresh one in time.
+              volumes: |
+                ${[{"name": "tmp", "emptyDir": {"sizeLimit": "256Mi"}}] + (size(parameters.passes) > 0 ? [{
+                  "name": "passes",
+                  "projected": {"sources": parameters.passes.map(called, {"serviceAccountToken": {"path": called, "audience": called, "expirationSeconds": 3600}})}
+                }] : [])}
     - id: settings
       forEach: ${configurations.toConfigEnvsByContainer()}
       var: item
