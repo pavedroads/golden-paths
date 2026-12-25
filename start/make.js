@@ -5,7 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { parse } from 'yaml'
 
-/** The words in our files, and the answer that takes the place of each. */
+/** The words in our files, and the answer that takes the place of each. @type {Record<string, string>} */
 const WORDS = { 'starter-app': 'name', 'starter-team': 'owner', 'Purpose of the app': 'purpose', 'starter-tier': 'tier', 'starter-data': 'data', 'starter-type': 'component' }
 const NOT_TAKEN = ['node_modules', 'build', 'target', 'types']
 
@@ -19,23 +19,23 @@ const read = (folder, without = []) => readdirSync(folder, { withFileTypes: true
 
 /** @param {string} path @param {string} text @param {Record<string, string>} answers */
 const fill = (path, text, answers) => text.replace(new RegExp(Object.keys(WORDS).join('|'), 'g'), word => {
-  const answer = answers[/** @type {keyof typeof WORDS} */ (WORDS)[/** @type {keyof typeof WORDS} */ (word)]]
+  const answer = answers[WORDS[word]]
   // In YAML a sentence with a colon, a quote or a # needs quotes around it.
   return word === 'Purpose of the app' && path.endsWith('.yaml') && !/^[A-Za-z][\w ,.;()/'’-]*$/.test(answer) ? JSON.stringify(answer) : answer
 })
 
-/** Every file of a new app. @type {import('./make.d.ts').make} */
+/** Every file of a new app. @param {Record<string, string>} answers */
 export function make({ language, type, ...answers }, start = import.meta.dirname) {
   const files = new Map([...read(join(start, language), NOT_TAKEN), ...read(join(start, language, 'types', type))])
   return new Map([...files].map(([path, text]) => [path, fill(path, text, { ...answers, component: type })]))
 }
 
-/** The files and the lines of app.yaml that one more component needs. @type {import('./make.d.ts').add} */
+/** The files and the lines of app.yaml that one more component needs. @param {Record<string, string>} what */
 export function add({ language, type, component, name }, start = import.meta.dirname) {
   const files = new Map(read(join(start, language, 'types', type))
     .map(([path, text]) => [path.replace(new RegExp(`(^|/)${type}(?=[./])`), `$1${component}`), fill(path, text, { name, component })]))
   const app = parse(files.get('app.yaml') ?? '')
-  files.delete('app.yaml')
+  for (const path of ['app.yaml', 'README.md']) files.delete(path)          // the app has its own
   return { files, component: app.components[component], resources: app.resources ?? {} }
 }
 

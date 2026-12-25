@@ -2,6 +2,7 @@
 import { app, component } from './platform/app.ts'
 import { makeTables } from './platform/database.ts'
 import { print, printError } from './platform/lines.ts'
+import { startOutbox } from './platform/outbox.ts'
 import { stop } from './platform/stop.ts'
 
 try {
@@ -10,6 +11,7 @@ try {
     process.exit(1)
   }
   await makeTables()
+  startOutbox()
   const { start } = await import(`./${component}.ts`)
   await start()
 } catch (error) {
