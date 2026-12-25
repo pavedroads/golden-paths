@@ -5,7 +5,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { Cafe } from '../src/cafe.ts'
 import { Calls } from '../src/calls.ts'
 import { play } from '../src/play.ts'
-import { summary } from '../src/summary.ts'
+import { soFar, summary } from '../src/summary.ts'
 import { openShop } from './shop.ts'
 
 /** Plays until the shop has seen enough, and not for a time. So a slow computer needs longer, and changes nothing. */
@@ -47,6 +47,11 @@ test('Somebody impatient presses again after the first answer, with the same key
 test('The summary is one line and names each address', () => {
   const counts = new Map([['payments.example:7080', { sent: 60, answered: 59, failed: 1 }], ['merchant-app.example:7080', { sent: 62, answered: 62, failed: 0 }]])
   assert.equal(summary({ payments: 60, refunds: 2 }, counts, 61), '60 payments and 2 refunds in 61 seconds. payments.example:7080: 60 sent, 59 answered, 1 failed. merchant-app.example:7080: 62 sent, 62 answered, 0 failed.')
+})
+
+test('In between it says how many calls went well so far, all addresses together', () => {
+  const counts = new Map([['payments.example:7080', { sent: 60, answered: 58, failed: 1 }], ['merchant-app.example:7080', { sent: 62, answered: 62, failed: 0 }]])
+  assert.equal(soFar(counts, 1, 85), '1 of 85 minutes: 120 calls answered, 1 failed')
 })
 
 test('Ctrl+C ends it well, with a summary', async t => {
