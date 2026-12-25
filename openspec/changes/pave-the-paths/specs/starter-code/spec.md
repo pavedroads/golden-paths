@@ -53,16 +53,16 @@ Starter code SHALL print lines that the platform can read, send traces, say when
 
 ### Requirement: It asks who calls, and for what
 
-An `api` SHALL know the calling app by the pass that the cluster gave it, and SHALL do only what `openTo` allows that app.
+An `api` SHALL know the calling app by the pass that the cluster gave it. Each route SHALL name its action, and answer only an app that has it under `openTo`, in the `app.yaml` inside the image.
 
 #### Scenario: Refunds wants to read
 
 - **WHEN** refunds, which may only write in ledger, asks ledger for a balance
-- **THEN** ledger refuses, and names the line that would open it
+- **THEN** ledger answers 403, and names the line that would open it
 
 ### Requirement: Twice is as good as once
 
-A `worker` from the starter code SHALL do the work of a message once, also when the message comes twice. A `job` SHALL change nothing when it runs a second time.
+A `worker` SHALL do the work of a message once, also when it comes twice. A `job` SHALL change nothing when it runs a second time.
 
 #### Scenario: The same refund, twice
 
