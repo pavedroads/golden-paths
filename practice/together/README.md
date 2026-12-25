@@ -12,7 +12,7 @@ You need Node 26, Docker 26 or newer with Compose, and about 600 MB of free memo
 npm run up
 ```
 
-It fetches the five apps from GitHub, as they stand on `main` ([ledger](https://github.com/pavedroads/ledger), [payments](https://github.com/pavedroads/payments), [refunds](https://github.com/pavedroads/refunds), [payouts](https://github.com/pavedroads/payouts), [merchant-app](https://github.com/pavedroads/merchant-app)), builds them, and prints the addresses that are open to the outside. The first time it also fetches the images of the databases, about 2 GB on your disk. After that a start takes less than a minute.
+It fetches the five apps from GitHub, as they stand on `main` ([ledger](https://github.com/pavedroads/app-api-ledger), [payments](https://github.com/pavedroads/app-api-payments), [refunds](https://github.com/pavedroads/app-api-refunds), [payouts](https://github.com/pavedroads/app-api-payouts), [merchant-app](https://github.com/pavedroads/app-web-merchant-app)), builds them, and prints the addresses that are open to the outside. The first time it also fetches the images of the databases, about 2 GB on your disk. After that a start takes less than a minute.
 
 Open the address of merchant-app, sign a café up with a number such as `INV-00001`, open its till, and pay with a pretend card. Then:
 
@@ -29,7 +29,7 @@ Open the address of merchant-app, sign a café up with a number such as `INV-000
 An app that you change just now, or that is not ready on `main` yet: put your copy into a folder, and say where that folder is. What you call the copy does not matter, because its `app.yaml` says which app it is.
 
 ```sh
-git clone --branch <branch> https://github.com/pavedroads/refunds ~/mine/refunds
+git clone --branch <branch> https://github.com/pavedroads/app-api-refunds ~/mine/app-api-refunds
 APPS=~/mine npm run up
 ```
 
