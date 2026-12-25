@@ -12,10 +12,14 @@ spec:
   parameters:
     openAPIV3Schema:
       type: object
-      required: [app, name, schedule, within]
+      required: [app, name, part, schedule, within]
       properties:
         app: {type: string}
         name: {type: string}
+        # The component's own name, such as api. The account of its programs is called refunds.api, so an app that it calls can read there who calls.
+        part: {type: string}
+        # The apps it calls. For each one the cluster gives it a pass that only this app takes.
+        passes: {type: array, items: {type: string}, default: []}
         # Five fields of cron. "by hand" becomes the first of January, with the clock off.
         schedule: {type: string}
         timeZone: {type: string, default: Europe/London}
@@ -59,7 +63,7 @@ spec:
         apiVersion: v1
         kind: ServiceAccount
         metadata:
-          name: ${metadata.componentName}
+          name: '${parameters.app + "." + parameters.part}'
           namespace: ${metadata.namespace}
           labels: ${metadata.labels}
         automountServiceAccountToken: false
@@ -98,7 +102,7 @@ spec:
                     })}
                 spec:
                   restartPolicy: Never
-                  serviceAccountName: ${metadata.componentName}
+                  serviceAccountName: '${parameters.app + "." + parameters.part}'
                   automountServiceAccountToken: false
                   enableServiceLinks: false
                   securityContext:
@@ -131,13 +135,14 @@ spec:
                         readOnlyRootFilesystem: true
                         capabilities:
                           drop: [ALL]
-                      volumeMounts:
-                        - name: tmp
-                          mountPath: /tmp
-                  volumes:
-                    - name: tmp
-                      emptyDir:
-                        sizeLimit: 256Mi
+                      volumeMounts: |
+                        ${[{"name": "tmp", "mountPath": "/tmp"}] + (size(parameters.passes) > 0 ? [{"name": "passes", "mountPath": "/run/passes", "readOnly": true}] : [])}
+                  # A pass says who calls, holds for one app only and for an hour. The cluster signs it, and writes a fresh one in time.
+                  volumes: |
+                    ${[{"name": "tmp", "emptyDir": {"sizeLimit": "256Mi"}}] + (size(parameters.passes) > 0 ? [{
+                      "name": "passes",
+                      "projected": {"sources": parameters.passes.map(called, {"serviceAccountToken": {"path": called, "audience": called, "expirationSeconds": 3600}})}
+                    }] : [])}
     - id: settings
       forEach: ${configurations.toConfigEnvsByContainer()}
       var: item
