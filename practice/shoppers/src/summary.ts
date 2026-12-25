@@ -6,4 +6,10 @@ export function summary(played: { payments: number; refunds: number }, counts: M
   return `${played.payments} payments and ${played.refunds} refunds in ${timeOf(seconds)}. ${all.join('. ')}.`
 }
 
+/** A short word in between, so that whoever watches sees that it still plays. */
+export function soFar(counts: Map<string, Count>, minute: number, minutes: number): string {
+  const sum = (what: keyof Count) => [...counts.values()].reduce((all, count) => all + count[what], 0)
+  return `${minute} of ${minutes} minutes: ${sum('answered')} calls answered, ${sum('failed')} failed`
+}
+
 const timeOf = (seconds: number) => seconds < 90 ? `${Math.round(seconds)} seconds` : `${Math.round(seconds / 60)} minutes`

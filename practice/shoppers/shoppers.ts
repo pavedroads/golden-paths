@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 import { Cafe } from './src/cafe.ts'
 import { Calls } from './src/calls.ts'
 import { play } from './src/play.ts'
-import { summary } from './src/summary.ts'
+import { soFar, summary } from './src/summary.ts'
 
 const NAMES = ['Corner Café (invented)', 'Harbour Café (invented)', 'Station Café (invented)']
 /** It is one small machine, and a café has no more customers than this. */
@@ -21,12 +21,16 @@ if (wrong) {
   process.exit(2)
 }
 
-const hand = new AbortController(), calls = new Calls(), start = Date.now()
+const hand = new AbortController(), calls = new Calls(), start = Date.now(), MINUTE = 60_000
 process.once('SIGINT', () => hand.abort()).once('SIGTERM', () => hand.abort())
 try {
   const cafes = await Promise.all(NAMES.map(name => Cafe.signUp(calls, new URL(values.at!).origin, name)))
-  console.log(`Playing customers of ${cafes.length} invented cafés at ${new URL(values.at!).host} for ${minutes} minutes. Ctrl+C stops it.`)
-  const played = await play(cafes, { rate, time: minutes * 60_000, pressAgain }, hand.signal)
+  console.log(`Playing customers of ${cafes.length} invented cafés at ${new URL(values.at!).host} for ${minutes === 1 ? '1 minute' : `${minutes} minutes`}. Ctrl+C stops it.`)
+  const eachMinute = setInterval(() => {
+    const minute = Math.round((Date.now() - start) / MINUTE)
+    if (minute < minutes) console.log(soFar(calls.counts, minute, minutes))
+  }, MINUTE)
+  const played = await play(cafes, { rate, time: minutes * MINUTE, pressAgain }, hand.signal).finally(() => clearInterval(eachMinute))
   console.log(`${hand.signal.aborted ? 'Stopped by hand: ' : ''}${summary(played, calls.counts, (Date.now() - start) / 1000)}`)
 } catch (error) {
   console.error((error as Error).message)

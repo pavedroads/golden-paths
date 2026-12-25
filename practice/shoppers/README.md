@@ -12,7 +12,7 @@ You need Node 26, and nothing else.
 node shoppers.ts --at <address> --minutes 15
 ```
 
-`<address>` is where merchant-app answers, such as `http://merchant-app.production.pavedroads.localhost:7080`. Ctrl+C stops it earlier. At the end it says in one line how it went. After a minute with [all five apps on a laptop](../together/):
+`<address>` is where merchant-app answers, such as `http://merchant-app.production.pavedroads.localhost:7080`. Ctrl+C stops it earlier. Each minute it says how many calls were answered so far, and at the end in one line how it went. After a minute with [all five apps on a laptop](../together/):
 
 > 60 payments and 2 refunds in 60 seconds. merchant-app.staging.pavedroads.localhost:33757: 71 sent, 71 answered, 0 failed. payments.staging.pavedroads.localhost:33757: 60 sent, 60 answered, 0 failed.
 
