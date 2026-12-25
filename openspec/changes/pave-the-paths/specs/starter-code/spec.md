@@ -60,6 +60,15 @@ An `api` SHALL know the calling app by the pass that the cluster gave it. Each r
 - **WHEN** refunds, which may only write in ledger, asks ledger for a balance
 - **THEN** ledger answers 403, and names the line that would open it
 
+### Requirement: A no leads to a page that is there
+
+When an app says no, the answer SHALL say what happened, and lead to the first page of the app's own repository, which is called `app-<type>-<name>`.
+
+#### Scenario: Merchant-app calls an address that refunds does not have
+
+- **WHEN** merchant-app calls an address at refunds where nothing is
+- **THEN** the answer says so, and leads to the README of `app-api-refunds`
+
 ### Requirement: Twice is as good as once
 
 A `worker` SHALL do the work of a message once, also when it comes twice. A `job` SHALL change nothing when it runs a second time.
