@@ -10,7 +10,7 @@
 
 ## 2. Component types
 
-- [ ] 2.1 Write `api`, `web`, `worker` and `job` with their schemas and defaults. The test "accept every default" passes for each: closed in both directions, own identity, no root, small, and started with the name of the component only. None needs a command as a health check, or a file laid over its program, because `clusters/last-check` refuses both. On 25 December an `api` ran like this, with a public side and in two versions.
+- [x] 2.1 Write `api`, `web`, `worker` and `job` with their schemas and defaults. The test "accept every default" passes for each: closed in both directions, own identity, no root, small, and started with the name of the component only. None needs a command as a health check, or a file laid over its program, because `clusters/last-check` refuses both. On 25 December an `api` ran like this, with a public side and in two versions.
 - [ ] 2.2 Give each type its meaning of healthy. A slow api, a page that does not open, a waiting message and a job that hangs: the test sees each of them as not healthy.
 - [ ] 2.3 Write `custom` with all ten rules on. A container that wants root is refused, and the answer names SEC-07.
 - [ ] 2.4 Publish two versions of `api`. See that an app stays on the old one until its `ci.yml` moves, and that its cell file names the version.
@@ -28,7 +28,7 @@
 
 - [ ] 4.1 Write the starter code in Java and in Node for each type but `custom`. All eight build, pass every check and run unchanged. Without `--language` the test gets Node for a page, and Java for the rest. The same answers given twice make the same files, letter for letter.
 - [ ] 4.2 Write the first requirement of an app with the test that plays it, `AGENTS.md`, and the two pages in `docs/`. OpenSpec's own strict check passes in a new app, and a test runs every command on these pages there.
-- [ ] 4.3 Write the first steps for a database, and its test data. Start two copies of an app at once, and see that each step ran once. Then see that `pave app run` makes the same tables on a laptop.
+- [x] 4.3 Write the first steps for a database, and its test data. Start two copies of an app at once, and see that each step ran once. Then see that `pave app run` makes the same tables on a laptop.
 - [ ] 4.4 Send a first call. See that the page of the app shows it with its trace, and that an api for agents answers in MCP.
 - [ ] 4.5 Let an `api` ask who calls, in both languages. A test shows it a pass for this app, for another app, from an app that `openTo` does not name, for something it may not do, one that has ended, one signed by somebody else, and none. Only the first gets in, and a 403 names the line that would open it. Then the same once on a real cluster, with a pass that the cluster gave.
 - [x] 4.6 Send one message twice, and run one job twice. The test sees the work done once, and nothing changed by the second run.
