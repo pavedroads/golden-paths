@@ -79,6 +79,9 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     const reply = await fetch(`${api.address(1)}/callbacks/card-processor`, { method: 'POST', body: '{"state":"paid"}' })
     assert.deepEqual(await reply.json(), { caller: 'partner/card-processor', letters: 16 })
     assert.equal((await fetch(`${api.address()}/callbacks/card-processor`, { method: 'POST' })).status, 404, 'not at the front door')
+    // The address says card-processor, and the signature does not. So the line does not say that they knocked.
+    assert.equal((await fetch(`${api.address(1)}/callbacks/card-processor`, { method: 'POST' })).status, 401)
+    await api.until('a stranger at the door for partners', () => api.lines.some(line => line.event === 'call' && line.route === 'POST /callbacks/card-processor' && line.status === 401 && line.caller === 'nobody'))
     assert.deepEqual([(await fetch(`${api.address()}/health`)).status, (await fetch(`${api.address()}/ready`)).status], [200, 200])
 
     // LISTEN_ON: only this address of the computer answers. Without it every one does.
@@ -204,7 +207,7 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     await ask(api.address(), 'pay-1')
     let last = worker
     for (let stops = 0; stops < 6; stops++) {
-      await last.until('waits for an answer', () => last.lines.some(line => line.event === 'waits for an answer' && line.key === 'pay-1' && line.called === 'payments'))
+      await last.until('waits for an answer', () => last.lines.some(line => line.event === 'waits for an answer' && line.key === 'pay-1' && line.called === 'payments' && line.code === 503))
       last.stop()
       assert.equal(await last.ended, 0)
       last = await start()
