@@ -1,5 +1,6 @@
 // The starter code against real servers: PostgreSQL and NATS from the images in our types, and programs that start and stop like in a cell.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
@@ -78,6 +79,9 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     const reply = await fetch(`${api.address(1)}/callbacks/card-processor`, { method: 'POST', body: '{"state":"paid"}' })
     assert.deepEqual(await reply.json(), { caller: 'partner/card-processor', letters: 16 })
     assert.equal((await fetch(`${api.address()}/callbacks/card-processor`, { method: 'POST' })).status, 404, 'not at the front door')
+    // The address says card-processor, and the signature does not. So the line does not say that they knocked.
+    assert.equal((await fetch(`${api.address(1)}/callbacks/card-processor`, { method: 'POST' })).status, 401)
+    await api.until('a stranger at the door for partners', () => api.lines.some(line => line.event === 'call' && line.route === 'POST /callbacks/card-processor' && line.status === 401 && line.caller === 'nobody'))
     assert.deepEqual([(await fetch(`${api.address()}/health`)).status, (await fetch(`${api.address()}/ready`)).status], [200, 200])
 
     // LISTEN_ON: only this address of the computer answers. Without it every one does.
@@ -152,6 +156,12 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     const other = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`
     const more = { DB_URL, PAYMENTS_URL: other, OTEL_EXPORTER_OTLP_ENDPOINT: other }
 
+    // The database of the version before: its table knows no address yet, and one call has its answer already.
+    const digest = (id: string) => createHash('sha256').update(JSON.stringify({ id })).digest('hex')
+    await rows('create table answers (key text primary key, digest text not null, body json, at timestamptz not null default now())')
+    const before = (id: string) => rows(`insert into answers (key, digest, body) values ('public ${id}', '${digest(id)}', '{"refund":"${id}"}')`)
+    await before('r-early')
+
     const api = await run(t, app, 'api', { ...more, ASKED_URL: asked.of('refunds-api') })
     await api.line('ready')
     const first = await ask(api.address(), 'r-1')
@@ -161,6 +171,11 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     assert.equal((await ask(api.address(), 'r-2', 'r-1')).status, 409, 'the same key with another body')
     const release = (id: string) => fetch(`${api.address()}/holds/${id}/release`, { method: 'POST', headers: { 'idempotency-key': 'one' } }).then(answer => answer.status)
     assert.deepEqual([await release('h-1'), await release('h-1'), await release('h-2')], [201, 200, 409], 'the same key at another address')
+    // During a release the version before answers beside this one, with the table as it is now. Each of the two knows what the other one answered.
+    await before('r-beside')
+    for (const id of ['r-early', 'r-beside']) assert.deepEqual(await ask(api.address(), id).then(async answer => [answer.status, await answer.json()]), [200, { refund: id }], id)
+    assert.equal((await ask(api.address(), 'r-other', 'r-beside')).status, 409, 'with another body')
+    assert.deepEqual(await rows("select digest from answers where key = 'public r-1'"), [{ digest: digest('r-1') }], 'the version before looks at this alone')
     for (const key of ['', 'x'.repeat(201)]) assert.equal((await ask(api.address(), 'r-3', key)).status, 400, 'no key, and one that is too long')
     // One that is too big for a topic is refused at once. If one stands in the table all the same, the others go past it.
     assert.equal((await ask(api.address(), 'x'.repeat(1024 * 1024 - 60), 'big')).status, 413)
@@ -186,13 +201,13 @@ export async function playPlatform(language: Answers['language']): Promise<void>
       assert.ok(worker.lines.some(line => line.event === 'message failed' && line.key === key))
       await worker.until(`${key} put aside`, () => worker.lines.some(line => line.event === 'message put aside' && line.key === key))
     }
-    assert.deepEqual([await asked.putAside(), holds.length], [2, 5])
+    assert.deepEqual([await asked.putAside(2), holds.length], [2, 5])
 
     // While payments gives no answer, the message waits. That is no failed try, and neither is a stop meanwhile, however often it happens.
     await ask(api.address(), 'pay-1')
     let last = worker
     for (let stops = 0; stops < 6; stops++) {
-      await last.until('waits for an answer', () => last.lines.some(line => line.event === 'waits for an answer' && line.key === 'pay-1' && line.called === 'payments'))
+      await last.until('waits for an answer', () => last.lines.some(line => line.event === 'waits for an answer' && line.key === 'pay-1' && line.called === 'payments' && line.code === 503))
       last.stop()
       assert.equal(await last.ended, 0)
       last = await start()
@@ -200,7 +215,7 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     away = false
     await done(last, 'pay-1')
     assert.deepEqual(await rows("select component from work where id = 'pay-1'"), [{ component: 'worker' }])
-    assert.equal(await asked.putAside(), 2)
+    assert.equal(await asked.putAside(2), 2)
 
     last.stop(); api.stop()
     assert.deepEqual(await Promise.all([last.ended, api.ended]), [0, 0])

@@ -1,4 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
+import { Refused } from './platform/callers.ts'
 import { answerOnce } from './platform/keys.ts'
 import { sendLater } from './platform/outbox.ts'
 import { PARTNERS, serve } from './platform/serve.ts'
@@ -17,5 +18,8 @@ export const start = async () => {
       return { status: 201, body: { refund: call.body.id } }
     }) }
   })
-  await serve({ 'POST /callbacks/card-processor': { action: 'reply', answer: ({ caller, raw }) => ({ body: { caller, letters: raw.length } }) } }, PARTNERS)
+  await serve({ 'POST /callbacks/card-processor': { action: 'reply', answer: ({ caller, raw }) => {
+    if (raw.length === 0) throw new Refused(401, 'This signature is not theirs.')          // plays a wrong one
+    return { body: { caller, letters: raw.length } }
+  } } }, PARTNERS)
 }

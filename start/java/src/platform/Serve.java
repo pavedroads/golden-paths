@@ -139,7 +139,8 @@ public final class Serve {
                     Refused no = sorry(error);
                     status = send(exchange, Answer.of(no.status, new No(no.getMessage(), no.page)));
                 }
-                Lines.print("call", "method", exchange.getRequestMethod(), "route", known == null ? null : known.name, "status", status, "ms", System.currentTimeMillis() - start, "caller", caller);
+                // With 401 nobody has shown who they are, whatever name the address says.
+                Lines.print("call", "method", exchange.getRequestMethod(), "route", known == null ? null : known.name, "status", status, "ms", System.currentTimeMillis() - start, "caller", status == 401 ? "nobody" : caller);
                 return null;
             });
         } catch (IOException gone) {

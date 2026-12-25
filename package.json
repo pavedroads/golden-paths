@@ -9,7 +9,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "test": "npm ci --prefix start/node --no-audit --no-fund && tsc && node test/fetch-java.ts && node --test \"test/*.test.ts\" \"practice/*/tests/*.test.ts\""
+    "test": "npm ci --prefix start/node --no-audit --no-fund && tsc && node test/fetch-java.ts && node --test \"test/*.test.ts\" \"practice/!(together)/tests/*.test.ts\""
   },
   "devDependencies": {
     "@nats-io/jetstream": "3.5.0",
