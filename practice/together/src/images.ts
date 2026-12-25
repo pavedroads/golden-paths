@@ -28,7 +28,7 @@ export async function makeImages(apps: App[]): Promise<{ partnerPort: (name: str
 
 /** `outward`, the program that plays the partners, with the files that say what may leave us for each of them. Its own rule says at which port a partner answers. */
 async function partners(place: string): Promise<(name: string) => number> {
-  const [clusters, guardrails] = await Promise.all([other('clusters', place, process.env.CLUSTERS), other('guardrails', place, process.env.GUARDRAILS)])
+  const [clusters, guardrails] = await Promise.all([other('platform-clusters', place, process.env.PLATFORM_CLUSTERS), other('security-guardrails', place, process.env.SECURITY_GUARDRAILS)])
   const folder = `${place}/partners`, program = `${folder}/build/program`
   await copy(`${clusters}/outward`, folder)
   await copy(`${guardrails}/partners`, `${folder}/cards`)
@@ -43,6 +43,6 @@ async function partners(place: string): Promise<(name: string) => number> {
 /** Another repository of ours: your own clone, or what stands on `main`. */
 async function other(repository: string, place: string, own?: string): Promise<string> {
   if (own) return own
-  await fetchMain([repository], `${place}/${repository}`)
+  await fetchMain(repository, `${place}/${repository}`)
   return `${place}/${repository}`
 }

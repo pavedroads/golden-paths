@@ -1,4 +1,4 @@
-# golden-paths
+# platform-golden-paths
 
 The roads: starter code, component types, and three paths with a promise each. What it promises, and how far it is: [the spec](openspec/changes/pave-the-paths/proposal.md), and [what is done and what is not](openspec/changes/pave-the-paths/tasks.md).
 
@@ -8,7 +8,7 @@ Start an app, ship a change, connect a partner. Each path says what it promises,
 |---|---|---|
 | `paths/` | the three paths: what each one asks, promises, and how it is undone. `walk.ts` walks one and holds it against its promise | every team |
 | `start/` | the first files of an app, in Node 26 and in Java 25: a repository with a component that runs, a test for each scenario, and `src/platform/`, the short code that speaks with the platform | whoever runs `pave app create` |
-| `types/` | what stands behind the words `api`, `web`, `worker`, `job`, `custom`, `database`, `topic` and `files` of an `app.yaml`, one file for each version | the cell maker of `pave` |
+| `types/` | what stands behind the words `api`, `web`, `worker`, `job`, `custom`, `database`, `topic` and `files` of an `app.yaml`, one file for each version | the cell maker of Pave |
 | `versions.yaml` | which version of each type an app gets. It follows the shared build that its `ci.yml` names | Pave |
 | `practice/` | three small apps that we practise on: `practice-app` misbehaves when a setting says so, `practice-caller` calls it all day, `practice-partner` plays another company | whoever tries the clusters |
 | `practice/shoppers/` | plays the customers of three invented cafés, with one payment a second at most: [how to use it](practice/shoppers/) | whoever wants a release to see real calls |
@@ -37,7 +37,7 @@ The `README.md` in the new folder has a first change for you. It takes ten minut
 
 ## How it is released
 
-One version for all of it. A new version of the shared build (`workflows`) names one of ours, and `versions.yaml` says which types belong to it. An app moves when its team takes the new line in its `ci.yml`, and not before. The clusters read `types/` and `versions.yaml` from `main`. We never change a published file. A correction gets a new file with the next version number, and a new line in `versions.yaml`. A test compares every file and every line that is there with `main`.
+One version for all of it. A new version of the shared build (`platform-workflows`) names one of ours, and `versions.yaml` says which types belong to it. An app moves when its team takes the new line in its `ci.yml`, and not before. The clusters read `types/` and `versions.yaml` from `main`. We never change a published file. A correction gets a new file with the next version number, and a new line in `versions.yaml`. A test compares every file and every line that is there with `main`.
 
 **Start with the spec.** [Why and what](openspec/changes/pave-the-paths/proposal.md), [how](openspec/changes/pave-the-paths/design.md), [what is done and what is not](openspec/changes/pave-the-paths/tasks.md). It was written first, and it is what we build against.
 

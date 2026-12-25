@@ -6,7 +6,7 @@ public class Refused extends RuntimeException {
     final String page;
 
     public Refused(int status, String message) {
-        this(status, message, "https://github.com/pavedroads/app-starter-type-starter-app#readme");
+        this(status, message, "https://github.com/pavedroads/product-starter-type-starter-app#readme");
     }
 
     public Refused(int status, String message, String page) {

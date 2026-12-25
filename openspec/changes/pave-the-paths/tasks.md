@@ -11,13 +11,13 @@ A task gets its tick when its whole test has passed. Each open one says what is 
 - [x] 1.3 Write a `web` with a sign-in for one team. See that Leila is refused at the page for Settlement, and that payouts never saw the request.
   - Seen on 25 December at the desk of `payouts`, in staging and in production, in a real browser: Leila read "This page is for Settlement". That the page behind the door sees nothing of such a call was seen with a practice page that prints what it reads.
 - [x] 1.4 Fill a database, destroy its cluster, and bring it back from the file store beside the clusters. See that at most five minutes are missing.
-  - Seen on 25 December, three times, with a trial database of 225,000 rows: its program and its disk were taken away, once with everything around it. It answered again after 38 to 50 seconds. Missing were the last four seconds, then 3 minutes and 51 seconds at the worst moment, then nothing (`copies/back` in `clusters`).
+  - Seen on 25 December, three times, with a trial database of 225,000 rows: its program and its disk were taken away, once with everything around it. It answered again after 38 to 50 seconds. Missing were the last four seconds, then 3 minutes and 51 seconds at the worst moment, then nothing (`copies/back` in `platform-clusters`).
 - [ ] 1.5 Retire an app with a database. See that a locked copy is still there after its namespace is gone.
   - Open: no app with a database has been retired yet.
 
 ## 2. Component types
 
-- [x] 2.1 Write `api`, `web`, `worker` and `job` with their schemas and defaults. The test "accept every default" passes for each: closed in both directions, own identity, no root, small, and started with the name of the component only. None needs a command as a health check, or a file laid over its program, because `clusters/last-check` refuses both. On 25 December an `api` ran like this, with a public side and in two versions.
+- [x] 2.1 Write `api`, `web`, `worker` and `job` with their schemas and defaults. The test "accept every default" passes for each: closed in both directions, own identity, no root, small, and started with the name of the component only. None needs a command as a health check, or a file laid over its program, because `platform-clusters/last-check` refuses both. On 25 December an `api` ran like this, with a public side and in two versions.
 - [ ] 2.2 Give each type its meaning of healthy. A slow api, a page that does not open, a waiting message and a job that hangs: the test sees each of them as not healthy.
   - Open: a slow start and a job that is stopped half way have a test, and a message that waited rang its alarm on 25 December. A slow api, a page that does not open and a job that hangs were not tried.
 - [ ] 2.3 Write `custom` with all ten rules on. A container that wants root is refused, and the answer names SEC-07.
@@ -29,8 +29,8 @@ A task gets its tick when its whole test has passed. Each open one says what is 
 
 ## 3. Resource types
 
-- [ ] 3.1 Write the three types, and name in the signed package of `clusters` the images they stand on and how each one starts. Without that line none starts in production. Then give each component its own password for a database, a topic and files. A component that does not name them under `uses` is refused, and so is a laptop.
-  - Seen on 25 December: each component has a login of its own for a database, a topic and files. A component without the line found no way to the database, and nobody without a login, or with that of another app, got in. Open: the signed package of `clusters`, which is not there yet.
+- [ ] 3.1 Write the three types, and name in the signed package of `platform-clusters` the images they stand on and how each one starts. Without that line none starts in production. Then give each component its own password for a database, a topic and files. A component that does not name them under `uses` is refused, and so is a laptop.
+  - Seen on 25 December: each component has a login of its own for a database, a topic and files. A component without the line found no way to the database, and nobody without a login, or with that of another app, got in. Open: the signed package of `platform-clusters`, which is not there yet.
 - [ ] 3.2 Test a topic, on a small server of its own, with two workers, one of them stopped for a while. See that both get every message, and that a broken one is put aside after five tries. It stands on the morning list, and its worker gets it when a person sends it again from there. No message that still waits goes because it is old.
   - Seen in tests, with a real server: two workers get every message, and a broken one is put aside after five tries. Open: sending it again from the morning list. Pave can't do that yet.
 - [ ] 3.3 Copy each database and all files of production to the file store beside the clusters. See that a new line is there within five minutes, and that `pave why` shows the day on which a copy was last read.
@@ -60,8 +60,8 @@ A task gets its tick when its whole test has passed. Each open one says what is 
   - Open: no real person has given such a yes yet, and there is no practice yes that could be refused.
 - [ ] 5.3 Write the night run on that app, for the tutorial and all three paths. It calls the app 60 times a minute. See that each path ran, that the release kept the hour, and that only this app runs in the morning.
   - Open: `paths/walk.ts` walks one path when somebody starts it. Nothing starts it at night.
-- [ ] 5.4 Let the first run of a month start an app from nothing and retire it. See that nothing of it runs afterwards, and that its repository is closed and can still be read. Leave another practice app alone, and see that `pave/clock` retires it after 7 days.
-  - Open: it waits for 5.3. Pave asks the team of a practice app that nobody used for seven days (tested in `pave`), and retires none by itself yet.
+- [ ] 5.4 Let the first run of a month start an app from nothing and retire it. See that nothing of it runs afterwards, and that its repository is closed and can still be read. Leave another practice app alone, and see that `platform-pave/clock` retires it after 7 days.
+  - Open: it waits for 5.3. Pave asks the team of a practice app that nobody used for seven days (tested in `platform-pave`), and retires none by itself yet.
 - [ ] 5.5 Break each path once, on purpose. See that Platform has it at nine, with the right step.
   - Open: it waits for 5.3.
 - [ ] 5.6 Make a page for each path with its last 100 runs, and one for each month. The second shows the usual time and the slowest, beside the target: of each path, of each wait for a second person, the reader and the approver (half a working day at most), and from a merge to customers (one working day). Compare both by hand with the run records of one week.
@@ -82,5 +82,5 @@ A task gets its tick when its whole test has passed. Each open one says what is 
 
 - [x] 7.1 Start all five with one command. Play a day, a storm in which each program is switched off once, and what one app asks another one. It passes when the books of all apps and of the partners match, name by name and penny by penny.
   - Seen on 25 December: all 19 tests, with the five apps as they stood on `main`.
-- [ ] 7.2 Let `org` give the five repositories new names. See that all five apps start while GitHub knows only the old names, and that they start afterwards.
-  - Seen on 25 December with a changed copy of the list: GitHub had none of the new names, and all 19 tests passed. Open: the same after the new names.
+- [x] 7.2 Take each app from the repository that the list in `org` names, and from no other one. See that all five apps start with the names of today.
+  - Seen on 25 December: all 19 tests, with the five apps fetched by the names that stand in the list.

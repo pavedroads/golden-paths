@@ -61,7 +61,7 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     const no = await fetch(`${api.address()}/balances/biz_1?day=today`)
     assert.equal(no.status, 403)
     assert.match((await no.json()).message, /^This call came without a pass/)
-    assert.deepEqual(await (await fetch(`${api.address()}/nothing/4111`)).json(), { message: 'There is nothing at this address.', page: 'https://github.com/pavedroads/app-api-refunds#readme' })
+    assert.deepEqual(await (await fetch(`${api.address()}/nothing/4111`)).json(), { message: 'There is nothing at this address.', page: 'https://github.com/pavedroads/product-api-refunds#readme' })
     assert.equal((await fetch(`${api.address()}/form`, { method: 'POST', body: '{not json' })).status, 400)
     assert.equal((await fetch(`${api.address()}/form`, { method: 'POST', body: 'x'.repeat(1024 * 1024 + 1) })).status, 413)
     assert.equal((await fetch(`${api.address()}/form`, { method: 'POST', headers: { authorization: 'Bearer nonsense' } })).status, 401)

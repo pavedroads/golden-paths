@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Repository golden-paths of Paved Roads: types, starter code and the three paths. Owner: Platform.
+  Repository platform-golden-paths of Paved Roads: types, starter code and the three paths. Owner: Platform.
   Paved Roads is an invented payments firm in the United Kingdom on a real platform.
   What several repositories share stands once, as a contract in the repository specs. Name a contract, never copy it.
   Write plain, short English that somebody new understands. Say app, component, alarm, approver, run record.

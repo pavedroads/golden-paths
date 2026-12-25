@@ -8,7 +8,7 @@ What `pave app create` and `pave app add` put into a repository.
 
 ### Requirement: A new repository works unchanged
 
-It SHALL hold `app.yaml`, code with tests, exact tool versions, a Dockerfile of three lines, a `ci.yml` of 13 lines, `CODEOWNERS`, `docs/`, `openspec/`, `AGENTS.md`, `README.md` and `LICENSE`. Unchanged, it SHALL build, pass every check and run in development. The same answers SHALL give the same files, letter for letter, because these need no yes (`guardrails/approval`).
+It SHALL hold `app.yaml`, code with tests, exact tool versions, a Dockerfile of three lines, a `ci.yml` of 13 lines, `CODEOWNERS`, `docs/`, `openspec/`, `AGENTS.md`, `README.md` and `LICENSE`. Unchanged, it SHALL build, pass every check and run in development. The same answers SHALL give the same files, letter for letter, because these need no yes (`security-guardrails/approval`).
 
 #### Scenario: Leila changes nothing
 
@@ -62,12 +62,12 @@ An `api` SHALL know the calling app by the pass that the cluster gave it. Each r
 
 ### Requirement: A no leads to a page that is there
 
-When an app says no, the answer SHALL say what happened, and lead to the first page of the app's own repository, which is called `app-<type>-<name>`.
+When an app says no, the answer SHALL say what happened, and lead to the first page of the app's own repository, which is called `product-<type>-<name>`.
 
 #### Scenario: Merchant-app calls an address that refunds does not have
 
 - **WHEN** merchant-app calls an address at refunds where nothing is
-- **THEN** the answer says so, and leads to the README of `app-api-refunds`
+- **THEN** the answer says so, and leads to the README of `product-api-refunds`
 
 ### Requirement: Twice is as good as once
 

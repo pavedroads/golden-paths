@@ -46,7 +46,7 @@ A `web` that is open to `staff` or to one team SHALL ask for the company sign-in
 
 ### Requirement: The clock starts a job in production only
 
-The clock SHALL start a `job` in production and nowhere else, in the time of its place, and never while its last run is still going. Elsewhere Pave runs each new version, as `pave/releases` says. With the schedule `by hand`, only a person starts it.
+The clock SHALL start a `job` in production and nowhere else, in the time of its place, and never while its last run is still going. Elsewhere Pave runs each new version, as `platform-pave/releases` says. With the schedule `by hand`, only a person starts it.
 
 #### Scenario: Half past two
 

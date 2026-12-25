@@ -11,7 +11,7 @@ A team with an idea waits for days, and then sets up what every other team has s
 - Three paths as files: start an app, ship a change, connect a partner
 - A night run of the tutorial and of all three paths, with practice names that open nothing real
 - A page for each path with its last 100 runs, and each month how long they took, who went around them, and the hours won back
-- A new version of this repository goes out like every tool of ours: `pave release promote golden-paths`, then a yes in Pave
+- A new version of this repository goes out like every tool of ours: `pave release promote platform-golden-paths`, then a yes in Pave
 
 ## Capabilities
 
@@ -30,6 +30,6 @@ None. This is the first change.
 ## Impact
 
 - Owner: Platform. One person writes, another one from Platform agrees.
-- Leans on `specs/app-file`, `specs/path-contract`, `workflows/app-build`, `images/copies`, `clusters/three-clusters`, `clusters/app-network` and `clusters/signals`.
-- Used by `pave/apps`, `pave/releases`, `handbook/pages`, and `guardrails/approval`, which compares the first files of an app with ours.
-- The night run needs three others: `guardrails/approval` gives the practice yes, `pave/apps` keeps the names with `practice-` for practice, and `pave/clock` retires the forgotten ones.
+- Leans on `specs/app-file`, `specs/path-contract`, `platform-workflows/app-build`, `platform-images/copies`, `platform-clusters/three-clusters`, `platform-clusters/app-network` and `platform-clusters/signals`.
+- Used by `platform-pave/apps`, `platform-pave/releases`, `handbook/pages`, and `security-guardrails/approval`, which compares the first files of an app with ours.
+- The night run needs three others: `security-guardrails/approval` gives the practice yes, `platform-pave/apps` keeps the names with `practice-` for practice, and `platform-pave/clock` retires the forgotten ones.

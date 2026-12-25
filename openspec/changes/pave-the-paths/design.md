@@ -2,13 +2,13 @@
 
 ## Context
 
-What a team gets: the types behind the words of `app.yaml`, the first code, and the three paths. Pave turns the words into a cell file, and the clusters run it (`clusters/delivery`). The engine is OpenRiti v1.4.0-m.4. On 25 December our `api` ran on a real cluster, two versions side by side.
+What a team gets: the types behind the words of `app.yaml`, the first code, and the three paths. Pave turns the words into a cell file, and the clusters run it (`platform-clusters/delivery`). The engine is OpenRiti v1.4.0-m.4. On 25 December our `api` ran on a real cluster, two versions side by side.
 
 ## Goals / Non-Goals
 
 **Goals:** accept every default, and the app is safe. No team needs to know the name of a product. We see a broken promise before a team meets it.
 
-**Non-Goals:** the words of the file (`specs/app-file`), sharing out the calls (`pave/releases`), who is called at night (`clusters/alarms`), an app that brings its own code (`pave/apps`), a third language.
+**Non-Goals:** the words of the file (`specs/app-file`), sharing out the calls (`platform-pave/releases`), who is called at night (`platform-clusters/alarms`), an app that brings its own code (`platform-pave/apps`), a third language.
 
 ## Decisions
 
@@ -16,17 +16,17 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 **A new version of a type travels in the release.** OpenRiti never lets a component change its type, so `api-4` beside `api-3` would mean a new component. But each release carries a frozen copy of its type, so two versions run side by side under one name. The pipeline version in `ci.yml` points to one version of this repository, so no team keeps two numbers.
 
-**An app is one image:** one build, one signature and one version for all its components. The cluster lets nothing stand behind the start command but the name of the component (`clusters/last-check`). So the app itself brings its tables up to date, from numbered SQL files. Looked at: an image for each component, which is more to build, sign and look at.
+**An app is one image:** one build, one signature and one version for all its components. The cluster lets nothing stand behind the start command but the name of the component (`platform-clusters/last-check`). So the app itself brings its tables up to date, from numbered SQL files. Looked at: an image for each component, which is more to build, sign and look at.
 
-**Behind the three resources** stand PostgreSQL through CloudNativePG, NATS JetStream, and SeaweedFS, which speaks S3. Each topic has a small server of its own. NATS keeps no list of messages it has given up on, so `topic` keeps one for the morning list (`pave/portal-pages`). Copies go to the file store beside the clusters (`clusters/three-clusters`). No app sees these names, so we can change them. Looked at: Kafka, too big for us.
+**Behind the three resources** stand PostgreSQL through CloudNativePG, NATS JetStream, and SeaweedFS, which speaks S3. Each topic has a small server of its own. NATS keeps no list of messages it has given up on, so `topic` keeps one for the morning list (`platform-pave/portal-pages`). Copies go to the file store beside the clusters (`platform-clusters/three-clusters`). No app sees these names, so we can change them. Looked at: Kafka, too big for us.
 
 **Starter code is a real app, not a form with gaps.** It builds and runs as it stands here, and Pave only puts in the answers. They all stand in `app.yaml`, and our version in `ci.yml`. So `pave-approval` can make the first files again and compare. Looked at: Backstage's templates, which work in the portal only, and GitHub's template repositories, which can't fill in a name.
 
 **A caller shows a pass.** The wall lets only the named apps in, but it can't tell the called app which of them asks. So each type mounts a service account token with the called app's name as its audience, and the starter code checks it with the public keys of the cluster and compares the action with `openTo`. Looked at: a certificate for each app, which needs a second program beside every app.
 
-**The five apps of the demo are in Node** (`--language node`), because Java needs more memory than the machine has left (`clusters/demo-machine`). The practice app takes both in turn, so both stay proven.
+**The five apps of the demo are in Node** (`--language node`), because Java needs more memory than the machine has left (`platform-clusters/demo-machine`). The practice app takes both in turn, so both stay proven.
 
-**The five apps on one laptop** (`practice/together`) follow from their five files `app.yaml`, by the rules of the clusters. The list in `org` says where each one lies, because a repository can get another name (`was`), and an app can't. Looked at: asking for the old name only, since GitHub leads on to the new one. It does so until somebody makes a new repository with the old name.
+**The five apps on one laptop** (`practice/together`) follow from their five files `app.yaml`, by the rules of the clusters. The list in `org` says where each one lies. What we find there gets started, so only a repository that is called after the app counts. Looked at: a list of our own, which somebody would have to keep right.
 
 **Practice names.** At night nobody is there to say yes, and no robot may say it. So names with `practice-` are a world of their own.
 - `pave-approval` gives the practice yes by itself, and `approval` ends as neutral.

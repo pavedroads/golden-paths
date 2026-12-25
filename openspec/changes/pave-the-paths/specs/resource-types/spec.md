@@ -8,7 +8,7 @@ What a team gets with a database, a topic or files under `resources:`: who can r
 
 ### Requirement: Only its own app reaches it
 
-A resource SHALL be open only to the components of its own app that name it under `uses`, each with a password of its own. No other app has a way in. A person has one only during the hour of `pave/secrets-and-short-access`, and a laptop never.
+A resource SHALL be open only to the components of its own app that name it under `uses`, each with a password of its own. No other app has a way in. A person has one only during the hour of `platform-pave/secrets-and-short-access`, and a laptop never.
 
 #### Scenario: A neighbour in the same app
 
@@ -36,7 +36,7 @@ After five failed tries a topic SHALL put a message aside and go on with the nex
 
 ### Requirement: At most five minutes are lost
 
-In production a database and files SHALL be copied all the time, to the file store beside the clusters, so that at most five minutes are lost. Each month a copy is brought back and read (`clusters/three-clusters`), and `pave why` names the day.
+In production a database and files SHALL be copied all the time, to the file store beside the clusters, so that at most five minutes are lost. Each month a copy is brought back and read (`platform-clusters/three-clusters`), and `pave why` names the day.
 
 #### Scenario: The production cluster is lost at noon
 
