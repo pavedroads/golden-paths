@@ -1,0 +1,12 @@
+apiVersion: pavedroads.dev/v1
+kind: Path
+name: start-an-app
+owner: platform
+purpose: From an idea to a running app, without asking anybody
+version: 1
+covers: [api, web, worker, job]
+youGive: [name, type, purpose, data, tier]
+wePromise: {result: "running in development, with a repository, a pipeline, a page and logs", within: 10 minutes}
+undo: pave app retire
+fails: {name-is-taken: 3, not-your-role: 5, over-the-budget: 6, github-is-down: 9}
+test: paths/start-an-app

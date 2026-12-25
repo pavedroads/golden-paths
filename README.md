@@ -6,13 +6,33 @@ Start an app, ship a change, connect a partner. Each path says what it promises,
 
 | Folder | What is in it | Who reads it |
 |---|---|---|
+| `paths/` | the three paths: what each one asks, promises, and how it is undone. `walk.ts` walks one and holds it against its promise | every team, and the night run |
+| `start/` | the first files of an app, in Node 26 and in Java 25: a repository with a component that runs, a test for each scenario, and `src/platform/`, the short code that speaks with the platform | whoever runs `pave app create` |
 | `types/` | what stands behind the words `api`, `web`, `worker`, `job`, `custom`, `database`, `topic` and `files` of an `app.yaml`, one file for each version | the cell maker of `pave` |
 | `versions.yaml` | which version of each type an app gets. It follows the shared build that its `ci.yml` names | Pave |
 | `practice/` | three small apps that we practise on: `practice-app` misbehaves when a setting says so, `practice-caller` calls it all day, `practice-partner` plays another company | the night run, and whoever tries the clusters |
 
-**Try it:** `npm ci && npm test`, with Node 26. No cluster is needed.
+## Try it
+
+You need Node 26. This makes an app, runs its tests and starts it. No cluster is needed.
+
+```sh
+node start/make.js /tmp/refunds name=refunds owner=checkout "purpose=Gives a customer their money back" tier=critical data=confidential type=api language=node
+cd /tmp/refunds && npm ci && npm test
+PORT=8080 node src/main.ts api
+```
+
+The `README.md` in the new folder has a first change for you. It takes ten minutes. With `language=java` you need Java 25 and Maven, and the command is `mvn verify`.
+
+**Our own tests:** `npm ci && npm test`, with Docker. They play every scene twice, once in each language, against a real PostgreSQL and a real NATS. Without Java 25 and Maven on your computer, the Java half is skipped, and says so.
+
+**Walk a path:** `node paths/walk.ts start-an-app practice-2027-01 --plan`. It types what a person would type, with the command `pave`, and only for names that begin with `practice-`.
 
 **Practice by hand.** `practice/cells/` holds cell files for the first proof. Put in the digest of your own image. Then change `VERSION` for the next version, or add `FAIL: 4` and see how it goes back.
+
+## How it is released
+
+One version for all of it. A new version of the shared build (`workflows`) names one of ours, and `versions.yaml` says which types belong to it. An app moves when its team takes the new line in its `ci.yml`, and not before.
 
 **Start with the spec.** [Why and what](openspec/changes/pave-the-paths/proposal.md), [how](openspec/changes/pave-the-paths/design.md), [what is done and what is not](openspec/changes/pave-the-paths/tasks.md). It was written first, and it is what we build against.
 

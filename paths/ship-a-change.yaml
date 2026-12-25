@@ -1,0 +1,12 @@
+apiVersion: pavedroads.dev/v1
+kind: Path
+name: ship-a-change
+owner: platform
+purpose: From a merged change to every customer, a few of them first
+version: 1
+covers: [api, web, worker, job, custom]
+youGive: [a pull request that somebody else has read, the yes of an approver]
+wePromise: {result: "every customer has it, counted from the yes, for an app with 50 calls a minute or more", within: 1 hour}
+undo: pave release rollback
+fails: {the-file-is-wrong: 3, not-your-role: 5, a-check-says-no: 6, it-did-worse-and-went-back: 6, the-platform-failed: 9}
+test: paths/ship-a-change

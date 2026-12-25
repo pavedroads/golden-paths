@@ -14,6 +14,6 @@ components:
     type: api 3.1.0
     calls: [practice-app]
     settings: {CALLS_A_MINUTE: 60}
-    objectives: {within: 30 s}
+    objectives: {availability: 99%, within: 30 s}
     copies: 1
     size: small

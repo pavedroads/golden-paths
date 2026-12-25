@@ -18,6 +18,7 @@
   "include": [
     "test",
     "start/*.js",
+    "paths",
     "practice/*/src",
     "practice/*/tests"
   ],

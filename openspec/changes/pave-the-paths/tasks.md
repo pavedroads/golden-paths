@@ -31,11 +31,11 @@
 - [ ] 4.3 Write the first steps for a database, and its test data. Start two copies of an app at once, and see that each step ran once. Then see that `pave app run` makes the same tables on a laptop.
 - [ ] 4.4 Send a first call. See that the page of the app shows it with its trace, and that an api for agents answers in MCP.
 - [ ] 4.5 Let an `api` ask who calls, in both languages. A test shows it a pass for this app, for another app, from an app that `openTo` does not name, for something it may not do, one that has ended, one signed by somebody else, and none. Only the first gets in, and a 403 names the line that would open it. Then the same once on a real cluster, with a pass that the cluster gave.
-- [ ] 4.6 Send one message twice, and run one job twice. The test sees the work done once, and nothing changed by the second run.
+- [x] 4.6 Send one message twice, and run one job twice. The test sees the work done once, and nothing changed by the second run.
 
 ## 5. The paths and their night run
 
-- [ ] 5.1 Write the three path files. The check of `specs/path-contract` passes for each.
+- [x] 5.1 Write the three path files. The check of `specs/path-contract` passes for each.
 - [ ] 5.2 Put the practice app that stays into production, once, with a person's yes. Then try the practice yes for a release of refunds, for a new image of that app in production, and for a practice app that opens to the outside or calls a real partner. All four are refused, and Security hears of it.
 - [ ] 5.3 Write the night run on that app, for the tutorial and all three paths. It calls the app 60 times a minute. See that each path ran, that the release kept the hour, and that only this app runs in the morning.
 - [ ] 5.4 Let the first run of a month start an app from nothing and retire it. See that nothing of it runs afterwards, and that its repository is closed and can still be read. Leave another practice app alone, and see that `pave/clock` retires it after 7 days.

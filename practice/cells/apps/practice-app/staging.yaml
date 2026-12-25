@@ -14,7 +14,7 @@ components:
     type: api 3.1.0
     openTo: {practice-caller: [ask]}
     settings: {VERSION: v1.0.0}
-    objectives: {within: 1 s}
+    objectives: {availability: 99%, within: 1 s}
     copies: 1
     size: small
   job:
