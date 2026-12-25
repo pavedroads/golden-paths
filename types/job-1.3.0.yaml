@@ -87,7 +87,7 @@ spec:
               # A run that failed is not started again by itself.
               backoffLimit: 0
               # A rehearsal ends at its time. In production a late run goes on, and the page says that it is late.
-              activeDeadlineSeconds: '${environmentConfigs.clock ? 21600 : parameters.within * 60}'
+              activeDeadlineSeconds: '${environmentConfigs.clock ? 21600 : int(parameters.within) * 60}'
               template:
                 metadata:
                   labels: |
