@@ -12,7 +12,7 @@ You need Node 26, Docker 26 or newer with Compose, and about 600 MB of free memo
 npm run up
 ```
 
-It fetches the five apps from GitHub, as they stand on `main` ([ledger](https://github.com/pavedroads/ledger), [payments](https://github.com/pavedroads/payments), [refunds](https://github.com/pavedroads/refunds), [payouts](https://github.com/pavedroads/payouts), [merchant-app](https://github.com/pavedroads/merchant-app)), builds them, and prints the address of each one that is open to people. The first time it also fetches the images of the databases, about 2 GB on your disk. After that a start takes less than a minute.
+It fetches the five apps from GitHub, as they stand on `main` ([ledger](https://github.com/pavedroads/ledger), [payments](https://github.com/pavedroads/payments), [refunds](https://github.com/pavedroads/refunds), [payouts](https://github.com/pavedroads/payouts), [merchant-app](https://github.com/pavedroads/merchant-app)), builds them, and prints the addresses that are open to the outside. The first time it also fetches the images of the databases, about 2 GB on your disk. After that a start takes less than a minute.
 
 Open the address of merchant-app, sign a café up with a number such as `INV-00001`, open its till, and pay with a pretend card. Then:
 

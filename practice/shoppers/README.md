@@ -2,7 +2,7 @@
 
 Plays the customers of three invented cafés. They pay, the owners look at their money, and sometimes a coffee was cold and the money goes back.
 
-It is for whoever brings a new version to people: a release watches the calls that come in, and without customers there are none. It is also for whoever tries [all five apps on a laptop](../together/).
+It is for whoever brings a new version to people: a release watches the calls that come in, and without customers there are none. It is also for whoever tries the apps on a laptop.
 
 ## How to use it
 
@@ -12,9 +12,9 @@ You need Node 26, and nothing else.
 node shoppers.ts --at <address> --minutes 15
 ```
 
-`<address>` is where merchant-app answers, such as `http://merchant-app.production.pavedroads.localhost:7080`. Ctrl+C stops it earlier. At the end it says in one line how it went:
+`<address>` is where merchant-app answers, such as `http://merchant-app.production.pavedroads.localhost:7080`. Ctrl+C stops it earlier. At the end it says in one line how it went. After a minute with [all five apps on a laptop](../together/):
 
-> 900 payments and 30 refunds in 15 minutes. merchant-app.production.pavedroads.localhost:7080: 945 sent, 945 answered, 0 failed. payments.production.pavedroads.localhost:7080: 900 sent, 900 answered, 0 failed.
+> 60 payments and 2 refunds in 60 seconds. merchant-app.staging.pavedroads.localhost:33757: 71 sent, 71 answered, 0 failed. payments.staging.pavedroads.localhost:33757: 60 sent, 60 answered, 0 failed.
 
 **It never plays more than one payment a second.** The clusters of the demo are one small machine, and three cafés have no more customers than that. It refuses a higher `--rate`.
 

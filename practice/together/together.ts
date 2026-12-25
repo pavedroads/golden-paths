@@ -9,7 +9,7 @@ try {
   if (what === 'up') {
     console.log('Fetching the apps, building five images and starting everything. The first time this takes some minutes …')
     const { port, addressOf } = await up(from => console.log(from))
-    console.log('All five apps are ready. Open one of these:')
+    console.log('All five apps are ready. Begin at merchant-app. These addresses are open:')
     for (const { host, path } of doorsOf(readApps()).filter(door => door.path === '/')) console.log(`  http://${host}:${port}/`)
     console.log(`Let customers come:  node ../shoppers/shoppers.ts --at ${addressOf('merchant-app')} --minutes 15`)
     console.log('Run a job:           node together.ts run payouts/payout-file\nTake it all away:    npm run down')
