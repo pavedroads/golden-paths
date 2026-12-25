@@ -2,11 +2,10 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
-import type { TestContext } from 'node:test'
 
-export async function start(t: TestContext, component: string, environment: Record<string, string> = {}) {
+export async function start(t: { after: (work: () => void) => void }, component: string, environment: Record<string, string> = {}) {
   const program = spawn(process.execPath, ['src/main.ts', component], { env: { ...process.env, PORT: '0', ...environment }, stdio: ['ignore', 'pipe', 'inherit'] })
-  t.after(() => program.kill('SIGKILL'))
+  t.after(() => { program.kill('SIGKILL') })
   const lines: Record<string, any>[] = []
   const ended = once(program, 'exit').then(([code]) => code as number)
   const ready = new Promise<number>((good, bad) => {

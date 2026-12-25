@@ -1,0 +1,64 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>dev.pavedroads</groupId>
+  <artifactId>starter-app</artifactId>
+  <version>0</version>          <!-- the pipeline names each version, not this file -->
+
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>      <!-- the same code gives the same jar -->
+  </properties>
+
+  <dependencies>
+    <dependency><groupId>tools.jackson.dataformat</groupId><artifactId>jackson-dataformat-yaml</artifactId><version>3.3.1</version></dependency>
+    <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>42.7.15</version></dependency>
+    <dependency><groupId>com.zaxxer</groupId><artifactId>HikariCP</artifactId><version>7.1.0</version></dependency>
+    <dependency><groupId>io.nats</groupId><artifactId>jnats</artifactId><version>2.27.0</version></dependency>
+    <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-nop</artifactId><version>2.0.20</version></dependency>      <!-- only Lines.java prints -->
+
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>6.1.3</version><scope>test</scope></dependency>
+    <dependency><groupId>io.zonky.test</groupId><artifactId>embedded-postgres</artifactId><version>2.2.3</version><scope>test</scope></dependency>
+  </dependencies>
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>io.zonky.test.postgres</groupId><artifactId>embedded-postgres-binaries-bom</artifactId><version>18.7.0</version><type>pom</type><scope>import</scope></dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <!-- `mvn verify` tests, and puts everything the image needs into build/app -->
+  <build>
+    <sourceDirectory>src</sourceDirectory>
+    <testSourceDirectory>tests</testSourceDirectory>
+    <resources><resource><directory>src</directory><includes><include>**/*.sql</include></includes></resource></resources>
+    <finalName>app</finalName>
+    <plugins>
+      <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.16.0</version></plugin>
+      <plugin>
+        <artifactId>maven-surefire-plugin</artifactId><version>3.7.0</version>
+        <configuration><properties><configurationParameters>junit.jupiter.execution.timeout.default = 60 s</configurationParameters></properties></configuration>
+      </plugin>
+      <plugin>
+        <artifactId>maven-jar-plugin</artifactId><version>3.5.1</version>
+        <configuration>
+          <outputDirectory>build/app</outputDirectory>
+          <archive><manifest><mainClass>Main</mainClass><addClasspath>true</addClasspath><classpathPrefix>lib/</classpathPrefix></manifest></archive>
+        </configuration>
+      </plugin>
+      <plugin>
+        <artifactId>maven-dependency-plugin</artifactId><version>3.11.0</version>
+        <executions><execution>
+          <phase>package</phase><goals><goal>copy-dependencies</goal></goals>
+          <configuration><includeScope>runtime</includeScope><outputDirectory>build/app/lib</outputDirectory></configuration>
+        </execution></executions>
+      </plugin>
+      <plugin>
+        <artifactId>maven-resources-plugin</artifactId><version>3.5.0</version>
+        <executions><execution>
+          <phase>package</phase><goals><goal>copy-resources</goal></goals>
+          <configuration><outputDirectory>build/app</outputDirectory><resources><resource><directory>.</directory><includes><include>app.yaml</include><include>tables/*.sql</include></includes></resource></resources></configuration>
+        </execution></executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

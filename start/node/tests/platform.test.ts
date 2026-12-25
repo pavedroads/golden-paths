@@ -50,7 +50,7 @@ test('a good pass gives the name of the calling app, and no pass gives public', 
 
 test('a pass for another app, an old one, one from a stranger and nonsense are refused', () => {
   for (const [why, bad] of Object.entries({
-    'for another app': pass({ aud: ['payments'] }), 'an old one': pass({ exp: inAnHour - 7200 }), 'signed by a stranger': pass({}, stranger.privateKey),
+    'for another app': pass({ aud: ['another-app'] }), 'an old one': pass({ exp: inAnHour - 7200 }), 'signed by a stranger': pass({}, stranger.privateKey),
     'not from a cell of ours': pass({ 'kubernetes.io': from('merchant-app.web', 'kube-system') }), nonsense: 'Bearer nonsense'
   })) assert.throws(() => callerOf(bad, keys), says(401, /not good for starter-app/), why)
   assert.throws(() => callerOf(pass(), ''), says(401, /not good/), 'without the keys of the cluster')

@@ -1,0 +1,9 @@
+apiVersion: pavedroads.dev/v1
+kind: App
+name: starter-app
+owner: starter-team
+purpose: Purpose of the app
+tier: starter-tier
+data: starter-data
+components:
+  starter-type: {type: api}

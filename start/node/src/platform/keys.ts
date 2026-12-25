@@ -9,8 +9,9 @@ import type { Answer, Call } from './serve.ts'
  * The same key with the same body gets the same answer again, as 200. Work, key and answer stand in one transaction.
  */
 export async function answerOnce(call: Call, work: (query: Query) => Promise<Answer>): Promise<Answer> {
-  if (!call.headers['idempotency-key']) throw new Refused(400, 'Please send a key of your own for this piece of work, in the header Idempotency-Key. Then you can ask again, and nothing happens twice.')
-  const key = `${call.caller} ${call.headers['idempotency-key']}`, digest = createHash('sha256').update(call.raw).digest('hex')
+  const given = call.headers['idempotency-key'] as string | undefined
+  if (!given || given.length > 200) throw new Refused(400, 'Please send a key of your own for this piece of work, in the header Idempotency-Key, with at most 200 letters. Then you can ask again, and nothing happens twice.')
+  const key = `${call.caller} ${given}`, digest = createHash('sha256').update(call.raw).digest('hex')
   return together(async query => {
     const [first] = await query('insert into answers (key, digest) values ($1, $2) on conflict do nothing returning key', [key, digest])
     if (!first) {

@@ -1,0 +1,27 @@
+# The app that our tests play with, in both languages. Its api answers slowly, wrongly and well. Its worker fails when it is told to.
+apiVersion: pavedroads.dev/v1
+kind: App
+name: refunds
+owner: checkout
+purpose: Gives a customer their money back
+tier: critical
+data: confidential
+components:
+  api:
+    type: api
+    openTo: {public: [ask], partner/card-processor: [reply], merchant-app: [read]}
+    uses: [db, asked]
+  worker:
+    type: worker
+    calls: [payments]
+    uses: [db, asked]
+  job:
+    type: job
+    schedule: by hand
+    uses: [db]
+  long-job:
+    type: job
+    schedule: by hand
+resources:
+  db: {type: database, purpose: Everything our tests write, keep: 1 day}
+  asked: {type: topic}

@@ -1,8 +1,8 @@
 // What the tests of the starter code share: a made app in a folder, a program that runs like in a cell, and real servers in Docker.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -10,7 +10,7 @@ import { after } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { jetstreamManager } from '@nats-io/jetstream'
 import { connect, type NatsConnection } from '@nats-io/transport-node'
-import { make, type Answers } from '../start/make.js'
+import type { Answers } from '../start/make.js'
 
 const folder = mkdtempSync(join(tmpdir(), 'golden-paths-'))
 after(() => rmSync(folder, { recursive: true, force: true }))
@@ -18,33 +18,41 @@ after(() => rmSync(folder, { recursive: true, force: true }))
 export const answers = (type: Answers['type'], more: Partial<Answers> = {}): Answers =>
   ({ name: 'refunds', owner: 'checkout', purpose: "Gives a customer's money back: quickly", tier: 'critical', data: 'confidential', type, language: 'node', ...more })
 
+type Language = Answers['language']
+
 /** Writes the files of an app into a folder of its own. The packages are the ones of the starter, so nothing is fetched. */
-export function write(files: Map<string, string>, more: Record<string, string> = {}): string {
+export function write(files: Map<string, string>): string {
   const place = mkdtempSync(join(folder, 'app-'))
-  for (const [path, text] of [...files, ...Object.entries(more)]) {
+  for (const [path, text] of files) {
     mkdirSync(dirname(join(place, path)), { recursive: true })
     writeFileSync(join(place, path), text)
   }
-  symlinkSync(resolve('start/node/node_modules'), join(place, 'node_modules'))
+  if (files.has('package.json')) symlinkSync(resolve('start/node/node_modules'), join(place, 'node_modules'))
   return place
 }
-export const makeNode = (type: Answers['type'], more: Record<string, string> = {}) => write(make(answers(type)), more)
+
+/** Java 25 and Maven, or a sentence that says what is missing. */
+const jdk = process.env.JAVA_HOME_25_X64 ?? process.env.JAVA_HOME ?? ''
+export const noJava = spawnSync(join(jdk, 'bin/java'), ['-version']).stderr?.toString().includes('version "25') && !spawnSync('mvn', ['-v']).error ? false : 'This computer has no Java 25 (JAVA_HOME) or no Maven.'
 
 // Node runs no tests inside a test, and says that all went well. So the app's own tests must not know where they run.
 const { NODE_TEST_CONTEXT, ...elsewhere } = process.env
-/** npm test, or npm run build, in a made app. When it fails, the error holds what it printed. */
-export function npm(place: string, ...words: string[]): string {
-  try {
-    return execFileSync('npm', words, { cwd: place, env: elsewhere, stdio: 'pipe' }).toString()
-  } catch (error) {
-    throw new Error(`npm ${words.join(' ')} failed:\n${(error as { stdout: Buffer }).stdout}`)
-  }
+/** What the shared build does with an app: its tests, then everything the image needs into build/. The answer is what it printed. */
+export async function build(place: string, language: Language, tests = true): Promise<string> {
+  const commands = language === 'java' ? [`mvn --batch-mode --no-transfer-progress ${tests ? 'verify' : 'package -Dmaven.test.skip=true'}`] : [...tests ? ['npm test'] : [], 'npm run build']
+  const work = spawn('bash', ['-euc', commands.join('\n')], { cwd: place, env: { ...elsewhere, ...language === 'java' ? { JAVA_HOME: jdk } : {} }, stdio: ['ignore', 'pipe', 'pipe'] })
+  let said = ''
+  for (const output of [work.stdout, work.stderr]) output.on('data', part => { said += part })
+  const [code] = await once(work, 'close')
+  if (code !== 0) throw new Error(`${commands.join(', then ')} failed:\n${said.split('\n').slice(-60).join('\n')}`)
+  return said
 }
 
 export type Program = Awaited<ReturnType<typeof run>>
-/** Starts a component of a made app, the way the cluster does. It ends with the test. */
+/** Starts a component from the folder that lies in the image as /app, the way the cluster does. It ends with the test. */
 export async function run(t: { after: (work: () => unknown) => void }, place: string, component: string, environment: Record<string, string> = {}) {
-  const program = spawn(process.execPath, ['src/main.ts', component], { cwd: place, env: { PATH: process.env.PATH, PORT: '0', CALLBACK_PORT: '0', ...environment }, stdio: ['ignore', 'pipe', 'inherit'] })
+  const [command, ...words] = existsSync(join(place, 'app.jar')) ? [join(jdk, 'bin/java'), '-XX:MaxRAMPercentage=60', '-jar', 'app.jar'] : [process.execPath, 'src/main.ts']
+  const program = spawn(command, [...words, component], { cwd: place, env: { PATH: process.env.PATH, PORT: '0', CALLBACK_PORT: '0', ...environment }, stdio: ['ignore', 'pipe', 'inherit'] })
   t.after(() => program.kill('SIGKILL'))
   const lines: Record<string, any>[] = []
   createInterface(program.stdout).on('line', line => lines.push(JSON.parse(line)))
