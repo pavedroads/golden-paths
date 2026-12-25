@@ -13,7 +13,12 @@ import { connect, type NatsConnection } from '@nats-io/transport-node'
 import type { Answers } from '../start/make.js'
 
 const folder = mkdtempSync(join(tmpdir(), 'golden-paths-'))
-after(() => rmSync(folder, { recursive: true, force: true }))
+
+/** What is cleared away after the tests. The last one that was named goes first, so a connection ends before its server does. */
+const endings: (() => unknown)[] = []
+export const atEnd = (work: () => unknown): void => { endings.unshift(work) }
+after(async () => { for (const end of endings) await end() })
+atEnd(() => rmSync(folder, { recursive: true, force: true }))
 
 export const answers = (type: Answers['type'], more: Partial<Answers> = {}): Answers =>
   ({ name: 'refunds', owner: 'checkout', purpose: "Gives a customer's money back: quickly", tier: 'critical', data: 'confidential', type, language: 'node', ...more })
@@ -62,7 +67,9 @@ export async function run(t: { after: (work: () => unknown) => void }, place: st
   }
   const line = (event: string) => until(event, () => lines.some(one => one.event === event))
   const address = (door = 0) => `http://127.0.0.1:${lines.filter(one => one.event === 'ready')[door].port}`
-  return { lines, ended, line, until, address, stop: () => program.kill('SIGTERM'), kill: () => program.kill('SIGKILL') }
+  // Ctrl+C in a terminal can bring both signals. A program stops once.
+  const stop = () => { program.kill('SIGTERM'); program.kill('SIGINT') }
+  return { lines, ended, line, until, address, stop, kill: () => program.kill('SIGKILL') }
 }
 
 /** A server in Docker on a free port of this computer. It goes with the test. */
@@ -70,7 +77,7 @@ export async function server(image: string, port: number, environment: Record<st
   const name = `golden-paths-test-${randomBytes(4).toString('hex')}`
   const place = mkdtempSync(join(folder, 'server-'))
   for (const [file, text] of Object.entries(files)) writeFileSync(join(place, file), text)
-  after(() => { execFileSync('docker', ['rm', '--force', name], { stdio: 'ignore' }) })
+  atEnd(() => execFileSync('docker', ['rm', '--force', name], { stdio: 'ignore' }))
   execFileSync('docker', ['run', '--detach', '--name', name, '--memory', '512m', '--publish', `127.0.0.1::${port}`,
     ...Object.entries(environment).flatMap(([key, value]) => ['--env', `${key}=${value}`]), ...Object.keys(files).flatMap(file => ['--volume', `${join(place, file)}:/files/${file}:ro`]), image, ...command], { stdio: 'pipe' })
   return execFileSync('docker', ['port', name, String(port)]).toString().trim().split('\n')[0]
@@ -93,7 +100,7 @@ export async function topic(name: string, sender: string, worker: string): Promi
   const users = [{ user: 'setup', password: 'none' }, may(sender), may(worker, [`$JS.API.CONSUMER.INFO.${name}.${worker}`, `$JS.API.CONSUMER.MSG.NEXT.${name}.${worker}`, `$JS.ACK.${name}.${worker}.>`, `$JS.ACK.*.*.${name}.${worker}.>`])]
   const address = await server(imageOf('topic-1.2.0', /image: (\S+\/nats[:@]\S+)/), 4222, {}, ['--config', '/files/nats.conf'], { 'nats.conf': JSON.stringify({ listen: '0.0.0.0:4222', jetstream: { store_dir: '/tmp/data' }, authorization: { users } }) })
   const setup = await connect({ servers: address, user: 'setup', pass: 'none', waitOnFirstConnect: true })
-  after(() => setup.close())
+  atEnd(() => setup.close())
   const manager = await jetstreamManager(setup)
   await manager.streams.add({ name, subjects: [name], duplicate_window: 120e9 })
   await manager.streams.add({ name: 'put-aside', subjects: [`$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.${name}.*`] })

@@ -4,11 +4,11 @@ import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { after, test } from 'node:test'
+import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import pg from 'pg'
 import { add, make, type Answers } from '../start/make.js'
-import { answers, build, noJava, postgres, run, topic, write } from './tools.ts'
+import { answers, atEnd, build, noJava, postgres, run, topic, write } from './tools.ts'
 
 const ask = (address: string, id: string, key = id) => fetch(`${address}/refunds`, { method: 'POST', headers: { 'idempotency-key': key }, body: JSON.stringify({ id }) })
 
@@ -29,12 +29,12 @@ export async function playPlatform(language: Answers['language']): Promise<void>
 
   const db = await postgres(), asked = await topic('asked', 'refunds-api', 'refunds-worker')
   const server = new pg.Pool({ connectionString: db })
-  after(() => server.end())
+  atEnd(() => server.end())
   /** A database of its own for each test. */
   const fresh = async (name: string) => {
     for (let tries = 0; ; tries++) try { await server.query(`create database ${name}`); break } catch (error) { if (tries > 50) throw error; await wait(200) }
     const own = new pg.Pool({ connectionString: db.replace(/postgres$/, name) })
-    after(() => own.end())
+    atEnd(() => own.end())
     return { DB_URL: db.replace(/postgres$/, name), rows: async (sql: string) => (await own.query(sql)).rows }
   }
 
