@@ -32,6 +32,11 @@ test('every version of the shared build names types that are here', () => {
   }
 })
 
+test('a new app begins with the newest version of the shared build, and that has its line here', () => {
+  const newest = Object.keys(versions).at(-1)
+  for (const language of ['node', 'java']) assert.equal(/\/app\.yml@(\S+)$/m.exec(readFileSync(`start/${language}/.github/workflows/ci.yml`, 'utf8'))?.[1], newest, `start/${language}`)
+})
+
 test('a cell holds forty pods and not one more', () => {
   const newest = files.filter(file => file.type.metadata.name === 'paved-app').at(-1)!
   assert.deepEqual(newest.type.spec.resources.find((one: any) => one.template.kind === 'ResourceQuota').template.spec, { hard: { pods: '40' } })
