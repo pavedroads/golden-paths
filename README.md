@@ -32,7 +32,7 @@ The `README.md` in the new folder has a first change for you. It takes ten minut
 
 ## How it is released
 
-One version for all of it. A new version of the shared build (`workflows`) names one of ours, and `versions.yaml` says which types belong to it. An app moves when its team takes the new line in its `ci.yml`, and not before.
+One version for all of it. A new version of the shared build (`workflows`) names one of ours, and `versions.yaml` says which types belong to it. An app moves when its team takes the new line in its `ci.yml`, and not before. The clusters read `types/` and `versions.yaml` from `main`. So a file or a line that is there never changes: a mend gets a file with the next version, and a new line. A test compares both with `main`.
 
 **Start with the spec.** [Why and what](openspec/changes/pave-the-paths/proposal.md), [how](openspec/changes/pave-the-paths/design.md), [what is done and what is not](openspec/changes/pave-the-paths/tasks.md). It was written first, and it is what we build against.
 

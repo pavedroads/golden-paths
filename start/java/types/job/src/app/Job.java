@@ -11,8 +11,8 @@ import platform.Run;
 public class Job implements Component {
     /** A second run on the same day changes nothing, whoever starts it. The platform tries exactly this in staging. */
     static boolean workOf(LocalDate day) throws Exception {
-        return Database.once("starter-type " + day, query -> {
-            query.run("insert into days (day) values (?)", day);
+        return Database.once(day.toString(), query -> {
+            query.run("insert into days (component, day) values (?, ?)", "starter-type", day);
         });
     }
 

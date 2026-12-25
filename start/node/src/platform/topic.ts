@@ -3,6 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { jetstream, type JetStreamClient, type JsMsg } from '@nats-io/jetstream'
 import { connect, headers } from '@nats-io/transport-node'
 import { NoAnswer } from './calls.ts'
+import { databaseAnswers } from './database.ts'
 import { print, printError } from './lines.ts'
 import { serve, FRONT } from './serve.ts'
 import { setting } from './settings.ts'
@@ -15,8 +16,9 @@ const addressOf = (topic: string) => new URL(setting(`${topic.toUpperCase().repl
 function open(topic: string): Promise<JetStreamClient> {
   if (!lines.has(topic)) lines.set(topic, (async () => {
     const { host, username, password } = addressOf(topic)
-    const connection = await connect({ servers: host, user: username, pass: password, maxReconnectAttempts: -1, waitOnFirstConnect: true })
-    beforeStop(() => connection.drain())
+    const says = setInterval(() => print('waits for the topic', { topic, level: 'warning' }), 10_000)          // a new one needs a minute until it answers
+    const connection = await connect({ servers: host, user: username, pass: password, maxReconnectAttempts: -1, waitOnFirstConnect: true }).finally(() => clearInterval(says))
+    beforeStop(() => Promise.race([connection.drain(), wait(5000)]))
     return jetstream(connection)
   })())
   return lines.get(topic)!
@@ -29,20 +31,30 @@ export async function publish(topic: string, key: string, message: object, from 
   await trace(`send ${topic}`, 'sends', async () => { await (await open(topic)).publish(topic, JSON.stringify(message), { msgID: key, headers: more }) }, from)
 }
 
+/** After how many seconds a message that failed comes again. When it fails after the last one too, it is put aside. */
+const AGAIN = [5, 30, 120, 600]
+let taken: string | undefined
+
 /**
- * Takes the messages of a topic, one after the other: work('refund-asked', async (refund, key) => { … })
- * A message is done when the function ends well. When it fails, it comes again, five times in all, and is then put aside for a person.
- * When another app gives no answer, that is not the message's fault: we keep it and ask again until the answer comes.
+ * Takes the messages of one topic, one after the other: work('refund-asked', async (refund, key) => { … })
+ * A message is done when the function ends well. When it fails, the others go on and it comes again. After five times it is put aside for a person.
+ * When another app or our database is away, that is not the message's fault: we keep it and ask again until the answer comes.
  */
-export async function work(topic: string, take: (message: any, key: string) => Promise<unknown>): Promise<void> {
-  const failed = new Set<string>()        // different messages, one after the other. Three in a row mean that something is wrong with us
+export async function work(topic: string, take: (message: any, key: string) => Promise<unknown>, again = AGAIN): Promise<void> {
+  if (taken) throw new Error(`This worker takes the messages of ${taken}, and a worker takes them from one topic. Make another one for ${topic}: pave app add`)
+  taken = topic
+  const place = await (await open(topic)).consumers.get(topic, addressOf(topic).username)
+  // Up to version 1.2.0 of the type the topic itself ends a message after five deliveries, and a stop counts as one.
+  const topicEnds = (await place.info(true)).config.max_deliver! <= 5
+  const failed = new Set<string>()          // different messages, one after the other. Three in a row mean that something is wrong with us
+  const tries = new Map<string, number>()
+  const asked = Promise.withResolvers<void>()
   let stopping = false
-  const messages = await (await open(topic)).consumers.get(topic, addressOf(topic).username)
   await serve({}, { ...FRONT, isWell: () => failed.size < 3 })
   const ended = (async () => {
     while (!stopping) {
       try {
-        const message = await messages.next({ expires: 5000 })
+        const message = await place.next({ expires: 5000 })
         if (message) await takeOne(message)
       } catch (error) {
         printError('the topic does not answer', error, { topic })
@@ -50,32 +62,36 @@ export async function work(topic: string, take: (message: any, key: string) => P
       }
     }
   })()
-  beforeStop(() => { stopping = true; return ended })          // the message in our hands is finished first
+  beforeStop(() => { stopping = true; asked.resolve(); return ended })          // the message in our hands is finished first
 
   async function takeOne(message: JsMsg): Promise<void> {
     const key = message.headers?.get('Nats-Msg-Id') || `${topic}-${message.seq}`, start = Date.now()
     const longer = setInterval(() => message.working(), 10_000)          // after 30 seconds without a word it would come again
     await trace(`take ${topic}`, 'takes', async () => {
-      try {
-        while (!stopping) {
-          try {
-            await take(message.json(), key)
-            message.ack()
-            failed.clear()
-            return print('message done', { topic, key, ms: Date.now() - start, count: message.info.deliveryCount })
-          } catch (error) {
-            if (!(error instanceof NoAnswer)) throw error
-            print('waits for an answer', { topic, key, level: 'warning' })
-            await wait(5000)
-          }
+      while (!stopping) {
+        try {
+          await take(message.json(), key)
+          message.ack()
+          failed.clear()
+          tries.delete(key)
+          return print('message done', { topic, key, ms: Date.now() - start, count: message.info.deliveryCount })
+        } catch (error) {
+          const ours = !await databaseAnswers()
+          if (!ours && !(error instanceof NoAnswer && !error.mistake)) return fail(message, key, error)
+          print(ours ? 'waits for the database' : 'waits for an answer', { topic, key, called: (error as NoAnswer).called, level: 'warning' })
         }
-      } catch (error) {
-        failed.add(key)
-        message.nak(5000)
-        printError('message failed', error, { topic, key, count: message.info.deliveryCount })
-      } finally {
-        clearInterval(longer)
+        await Promise.race([wait(5000), asked.promise])
       }
-    }, message.headers?.get('traceparent'))
+      message.nak()          // another copy, or the next program, goes on with it at once
+    }, message.headers?.get('traceparent')).finally(() => clearInterval(longer))
+  }
+
+  function fail(message: JsMsg, key: string, error: unknown): void {
+    const count = topicEnds ? message.info.deliveryCount : (tries.get(key) ?? 0) + 1, last = count > again.length
+    failed.add(key)
+    if (last) tries.delete(key); else tries.set(key, count)
+    if (last && !topicEnds) message.term()
+    else message.nak((again[count - 1] ?? 5) * 1000)
+    printError(last ? 'message put aside' : 'message failed', error, { topic, key, count })
   }
 }

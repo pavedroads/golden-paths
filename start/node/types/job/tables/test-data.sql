@@ -1,2 +1,2 @@
 -- For your laptop only. Invent every name.
-insert into days (day) values ('2026-01-05'), ('2026-01-06');
+insert into days (component, day) values ('starter-type', '2026-01-05'), ('starter-type', '2026-01-06');

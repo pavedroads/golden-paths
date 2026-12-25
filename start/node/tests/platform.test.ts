@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { callerOf, mayDo, Refused } from '../src/platform/callers.ts'
+import { callerOf, mayDo, openByMistake, Refused, whoCalls } from '../src/platform/callers.ts'
 import { print } from '../src/platform/lines.ts'
 import { setting } from '../src/platform/settings.ts'
 
@@ -25,9 +25,30 @@ test('each step in tables/ suits the version before it', () => {
   for (const step of steps) {
     const sql = readFileSync(`tables/${step}`, 'utf8')
     if (/^-- Nobody uses this since v\d+\.\d+\.\d+/.test(sql)) continue          // a person looked, and says so in the first line
-    assert.doesNotMatch(sql, /\b(drop\s+(table|column|view)|rename|set\s+not\s+null|alter\s+column\s+\w+\s+(set\s+data\s+)?type)\b/i,
-      `${step} takes away something that the version before still uses. Add first, and take away one release later. Then the first line is: -- Nobody uses this since v1.4.0`)
+    assert.equal(breaks(sql), undefined, `${step} breaks the version before, which still runs beside this one. Add first, and take away one release later. Then the first line is: -- Nobody uses this since v1.4.0`)
   }
+})
+
+/** The first statement that the version before may trip over. It reads the words and knows nothing about the code: tables/README.md says what it can't see. */
+function breaks(sql: string): string | undefined {
+  let plain = sql.replace(/--.*$|\/\*[^]*?\*\//gm, ' ').replace(/'(?:[^']|'')*'/g, "''").toLowerCase().replace(/\s+/g, ' ')
+  while (/\([^()]*\)/.test(plain)) plain = plain.replace(/\([^()]*\)/g, ' ')
+  const made = [...plain.matchAll(/create table (?:if not exists )?([\w."]+)/g)].map(found => found[1])
+  return plain.split(';').map(one => one.trim()).find(statement => {
+    const [, altered, indexed] = /^alter table (?:if exists )?(?:only )?([\w."]+)|^create unique index .*?\bon (?:only )?([\w."]+)/.exec(statement) ?? []
+    if (made.includes(altered ?? indexed)) return false          // nobody uses it yet
+    if (!altered) return /^(truncate|create unique index)\b|^drop (?!index|function|trigger|policy)|^alter .*\brename\b/.test(statement)
+    return statement.replace(/^alter table (if exists )?(only )?\S+ /, '').split(',').map(part => part.trim()).some(part =>
+      /^(rename|drop (?!constraint)|alter .*( type |set not null)|add (constraint|unique|primary|foreign|check|exclude))/.test(part) || (/^add .*not null/.test(part) && !/ (default|generated) /.test(`${part} `)))
+  })
+}
+
+test('the check of the steps sees what the version before would trip over', () => {
+  for (const bad of ['drop table work', 'alter table work drop at', 'ALTER TABLE work DROP COLUMN IF EXISTS at', 'alter table work add column by text not null', 'alter table work add a text default 1, add b numeric(10, 2) not null',
+    'alter table work alter id type bigint', 'alter table work alter column id set data type bigint', 'alter table work alter id set not null', 'alter table work rename id to number', 'alter table work add unique (id)',
+    'truncate work', 'create unique index one on work (id)', 'drop schema public cascade', 'create table new (id text); drop view old', 'alter type state rename value 1 to 2']) assert.ok(breaks(`-- a step\n${bad};`), bad)
+  for (const good of ['create table new (id text primary key, at timestamptz not null); alter table new add unique (id); create unique index two on new (id)', "alter table work add column by text not null default 'drop table'", 'alter table work add column by text',
+    'alter table work alter by drop not null', 'alter table work drop constraint one', 'create index two on work (id)', 'revoke update, delete, truncate on payments from current_user', '-- drop table work']) assert.equal(breaks(`${good};`), undefined, good)
 })
 
 // A pass as the cluster signs it, for a caller called merchant-app.
@@ -56,14 +77,29 @@ test('a pass for another app, an old one, one from a stranger and nonsense are r
   assert.throws(() => callerOf(pass(), ''), says(401, /not good/), 'without the keys of the cluster')
 })
 
-test('an agent from outside has a key and no pass, and is only let in where app.yaml says agents', () => {
-  assert.equal(callerOf('Bearer a-key-of-ours', keys, { agents: ['read'] }), 'agents')
-  assert.throws(() => callerOf('Bearer a-key-of-ours', keys, { public: ['read'] }), says(401, /not good/))
+test('an agent from outside gets in with a key that the app knows, and with no other', async () => {
+  const agentOf = (key: string) => key === 'a-key-of-ours' && 'biz-1', agents = { agents: ['read'] }
+  assert.deepEqual(await whoCalls({ authorization: 'Bearer a-key-of-ours' }, agentOf, agents, keys), { caller: 'agents', agent: 'biz-1' })
+  await assert.rejects(whoCalls({ authorization: 'Bearer anything' }, agentOf, agents, keys), says(401, /This key is not good for starter-app/))
+  await assert.rejects(whoCalls({ authorization: 'Bearer a-key-of-ours' }, agentOf, { public: ['read'] }, keys), says(401, /not good/))
+  assert.equal((await whoCalls({}, agentOf, agents, keys)).caller, 'public')
+  assert.match(openByMistake(undefined, agents)!, /nobody looks at their keys/)
+  assert.equal(openByMistake(agentOf, agents), undefined)
+})
+
+test('a person of ours comes in through the sign-in, and does what every group in app.yaml may do', async () => {
+  const person = { 'x-pavedroads-person': 'invented.person' }, open = { 'team/settlement': ['read', 'pay'], staff: ['read'] }
+  assert.deepEqual(await whoCalls(person, undefined, open, keys), { caller: 'staff', person: 'invented.person' })
+  assert.equal((await whoCalls(person, undefined, { public: ['read'] }, keys)).caller, 'public', 'where nobody of ours is let in, the header says nothing')
+  mayDo('staff', 'read', open)
+  assert.throws(() => mayDo('staff', 'pay', open), says(403, /staff may not "pay"/))
+  assert.match(openByMistake(undefined, { staff: ['read'], 'merchant-app': ['read'] })!, /to our own people and to apps/)
 })
 
 test('a caller does only what stands behind its name in app.yaml', () => {
-  mayDo('merchant-app', 'ask', { 'merchant-app': ['ask'] })
-  assert.throws(() => mayDo('merchant-app', 'read', { 'merchant-app': ['ask'] }), says(403, /merchant-app may not "read".*openTo: \{merchant-app: \[read\]\}/))
-  assert.throws(() => mayDo('payouts', 'ask', { 'merchant-app': ['ask'] }), says(403, /payouts may not "ask"/))
-  assert.throws(() => mayDo('public', 'ask'), says(403, /public may not "ask"/))
+  mayDo('some-app', 'ask', { 'some-app': ['ask'] })
+  assert.throws(() => mayDo('some-app', 'read', { 'some-app': ['ask'] }), says(403, /some-app may not "read".*openTo: \{some-app: \[read\]\}/))
+  assert.throws(() => mayDo('another-app', 'ask', { 'some-app': ['ask'] }), says(403, /another-app may not "ask"/))
+  assert.throws(() => mayDo('public', 'ask', {}), (error: Error) => says(403, /came without a pass/)(error) && !error.message.includes('openTo'))
+  mayDo('starter-app', 'anything', {})          // another component of this app
 })

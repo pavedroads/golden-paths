@@ -2,6 +2,8 @@ package platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +20,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -56,14 +59,68 @@ class PlatformTest {
     @Test
     @DisplayName("each step in tables/ suits the version before it")
     void steps() throws Exception {
-        var breaks = Pattern.compile("\\b(drop\\s+(table|column|view)|rename|set\\s+not\\s+null|alter\\s+column\\s+\\w+\\s+(set\\s+data\\s+)?type)\\b", Pattern.CASE_INSENSITIVE);
         try (var files = Files.list(Path.of("tables"))) {
             for (Path step : files.filter(file -> file.getFileName().toString().matches("\\d{4}-.+\\.sql")).toList()) {
                 String sql = Files.readString(step);
                 if (sql.matches("(?s)-- Nobody uses this since v\\d+\\.\\d+\\.\\d+.*")) continue;          // a person looked, and says so in the first line
-                assertFalse(breaks.matcher(sql).find(), step + " takes away something that the version before still uses. Add first, and take away one release later. Then the first line is: -- Nobody uses this since v1.4.0");
+                assertNull(breaks(sql), step + " breaks the version before, which still runs beside this one. Add first, and take away one release later. Then the first line is: -- Nobody uses this since v1.4.0");
             }
         }
+    }
+
+    /** The first statement that the version before may trip over. It reads the words and knows nothing about the code: tables/README.md says what it can't see. */
+    private static String breaks(String sql) {
+        String plain = sql.replaceAll("(?m)--.*$|/\\*[\\s\\S]*?\\*/", " ").replaceAll("'(?:[^']|'')*'", "''").toLowerCase().replaceAll("\\s+", " ");
+        while (Pattern.compile("\\([^()]*\\)").matcher(plain).find()) plain = plain.replaceAll("\\([^()]*\\)", " ");
+        var made = Pattern.compile("create table (?:if not exists )?([\\w.\"]+)").matcher(plain).results().map(found -> found.group(1)).toList();
+        return Stream.of(plain.split(";")).map(String::strip).filter(statement -> {
+            var table = Pattern.compile("^alter table (?:if exists )?(?:only )?([\\w.\"]+)|^create unique index .*?\\bon (?:only )?([\\w.\"]+)").matcher(statement);
+            String altered = null, indexed = null;
+            if (table.find()) {
+                altered = table.group(1);
+                indexed = table.group(2);
+            }
+            if (made.contains(altered == null ? String.valueOf(indexed) : altered)) return false;          // nobody uses it yet
+            if (altered == null) return says(statement, "^(truncate|create unique index)\\b|^drop (?!index|function|trigger|policy)|^alter .*\\brename\\b");
+            return Stream.of(statement.replaceFirst("^alter table (if exists )?(only )?\\S+ ", "").split(",")).map(String::strip).anyMatch(part ->
+                says(part, "^(rename|drop (?!constraint)|alter .*( type |set not null)|add (constraint|unique|primary|foreign|check|exclude))") || (says(part, "^add .*not null") && !says(part + " ", " (default|generated) ")));
+        }).findFirst().orElse(null);
+    }
+
+    private static boolean says(String text, String words) {
+        return Pattern.compile(words).matcher(text).find();
+    }
+
+    @Test
+    @DisplayName("the check of the steps sees what the version before would trip over")
+    void seesWhatBreaks() {
+        for (String bad : List.of(
+            "drop table work",
+            "alter table work drop at",
+            "ALTER TABLE work DROP COLUMN IF EXISTS at",
+            "alter table work add column by text not null",
+            "alter table work add a text default 1, add b numeric(10, 2) not null",
+            "alter table work alter id type bigint",
+            "alter table work alter column id set data type bigint",
+            "alter table work alter id set not null",
+            "alter table work rename id to number",
+            "alter table work add unique (id)",
+            "truncate work",
+            "create unique index one on work (id)",
+            "drop schema public cascade",
+            "create table new (id text); drop view old",
+            "alter type state rename value 1 to 2"
+        )) assertNotNull(breaks("-- a step\n" + bad + ";"), bad);
+        for (String good : List.of(
+            "create table new (id text primary key, at timestamptz not null); alter table new add unique (id); create unique index two on new (id)",
+            "alter table work add column by text not null default 'drop table'",
+            "alter table work add column by text",
+            "alter table work alter by drop not null",
+            "alter table work drop constraint one",
+            "create index two on work (id)",
+            "revoke update, delete, truncate on payments from current_user",
+            "-- drop table work"
+        )) assertNull(breaks(good + ";"), good);
     }
 
     @Test
@@ -82,30 +139,49 @@ class PlatformTest {
             pass("starter-app", IN_AN_HOUR, CELL, "merchant-app.web", STRANGER), pass("starter-app", IN_AN_HOUR, "kube-system", "merchant-app.web", CLUSTER), "Bearer nonsense"
         )) assertEquals(401, assertThrows(Refused.class, () -> callerOf(bad)).status);
         String good = pass("starter-app", IN_AN_HOUR, CELL, "merchant-app.web", CLUSTER);
-        assertEquals(401, assertThrows(Refused.class, () -> Callers.callerOf(good, "", open("{}"))).status, "without the keys of the cluster");
+        assertEquals(401, assertThrows(Refused.class, () -> Callers.callerOf(good, "")).status, "without the keys of the cluster");
     }
 
     @Test
-    @DisplayName("an agent from outside has a key and no pass, and is only let in where app.yaml says agents")
-    void agents() {
-        assertEquals("agents", Callers.callerOf("Bearer a-key-of-ours", keys(), open("{\"agents\": [\"read\"]}")));
-        assertEquals(401, assertThrows(Refused.class, () -> Callers.callerOf("Bearer a-key-of-ours", keys(), open("{\"public\": [\"read\"]}"))).status);
+    @DisplayName("an agent from outside gets in with a key that the app knows, and with no other")
+    void agents() throws Exception {
+        Callers.AgentOf agentOf = key -> key.equals("a-key-of-ours") ? "biz-1" : null;
+        JsonNode agents = open("{\"agents\": [\"read\"]}"), everybody = open("{\"public\": [\"read\"]}");
+        assertEquals(new Callers.Who("agents", null, "biz-1"), Callers.whoCalls("Bearer a-key-of-ours", null, agentOf, keys(), agents));
+        assertEquals(401, assertThrows(Refused.class, () -> Callers.whoCalls("Bearer anything", null, agentOf, keys(), agents)).status);
+        assertEquals(401, assertThrows(Refused.class, () -> Callers.whoCalls("Bearer a-key-of-ours", null, agentOf, keys(), everybody)).status);
+        assertEquals("public", Callers.whoCalls(null, null, agentOf, keys(), agents).caller());
+        assertTrue(Callers.openByMistake(null, agents).contains("nobody looks at their keys"));
+        assertNull(Callers.openByMistake(agentOf, agents));
+    }
+
+    @Test
+    @DisplayName("a person of ours comes in through the sign-in, and does what every group in app.yaml may do")
+    void people() throws Exception {
+        JsonNode open = open("{\"team/settlement\": [\"read\", \"pay\"], \"staff\": [\"read\"]}");
+        assertEquals(new Callers.Who("staff", "invented.person", null), Callers.whoCalls(null, "invented.person", null, keys(), open));
+        assertEquals("public", Callers.whoCalls(null, "invented.person", null, keys(), open("{\"public\": [\"read\"]}")).caller(), "where nobody of ours is let in, the header says nothing");
+        Callers.mayDo("staff", "read", open);
+        assertEquals(403, assertThrows(Refused.class, () -> Callers.mayDo("staff", "pay", open)).status);
+        assertTrue(Callers.openByMistake(null, open("{\"staff\": [\"read\"], \"merchant-app\": [\"read\"]}")).contains("to our own people and to apps"));
     }
 
     @Test
     @DisplayName("a caller does only what stands behind its name in app.yaml")
     void actions() {
-        JsonNode open = open("{\"merchant-app\": [\"ask\"]}");
-        Callers.mayDo("merchant-app", "ask", open);
-        Refused no = assertThrows(Refused.class, () -> Callers.mayDo("merchant-app", "read", open));
+        JsonNode open = open("{\"some-app\": [\"ask\"]}");
+        Callers.mayDo("some-app", "ask", open);
+        Refused no = assertThrows(Refused.class, () -> Callers.mayDo("some-app", "read", open));
         assertEquals(403, no.status);
-        assertTrue(no.getMessage().contains("openTo: {merchant-app: [read]}"));
-        assertThrows(Refused.class, () -> Callers.mayDo("payouts", "ask", open));
-        assertThrows(Refused.class, () -> Callers.mayDo("public", "ask", open("{}")));
+        assertTrue(no.getMessage().contains("openTo: {some-app: [read]}"));
+        assertThrows(Refused.class, () -> Callers.mayDo("another-app", "ask", open));
+        String without = assertThrows(Refused.class, () -> Callers.mayDo("public", "ask", open("{}"))).getMessage();
+        assertTrue(without.contains("came without a pass") && !without.contains("openTo"));
+        Callers.mayDo("starter-app", "anything", open("{}"));          // another component of this app
     }
 
     private static String callerOf(String pass) {
-        return Callers.callerOf(pass, keys(), open("{}"));
+        return Callers.callerOf(pass, keys());
     }
 
     private static JsonNode open(String openTo) {

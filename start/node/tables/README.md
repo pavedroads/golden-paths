@@ -8,4 +8,4 @@ One file for each step, in the order of the numbers: `0001-refunds.sql`, `0002-r
 - **A table that may only grow**, such as a list of payments, gets this in its step: `revoke update, delete, truncate on payments from current_user;`. Then no mistake in the code can change a row.
 - `test-data.sql` is for your laptop only. `pave app run` puts it into a new database. Invent every name in it.
 
-A test in `tests/platform.test.ts` stops a step that would break the version before.
+A test in `tests/platform.test.ts` reads each step, and stops one that takes something away or asks for more than the version before gives: `drop`, `truncate`, `rename`, another type, `not null` without a default, `unique`. It reads the words only. It does not see an `update` that changes what the values mean, a trigger, or what the older code expects. So ask yourself with each step: what does the version before do with this?

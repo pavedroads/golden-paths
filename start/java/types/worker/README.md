@@ -53,8 +53,9 @@ Let the app note who asked. It takes ten minutes, and you see every part once.
 | You want | Do this |
 |---|---|
 | Somebody has to send the messages | A component with `uses: [asked]`, then `Outbox.sendLater(query, "asked", id, ...)` beside the row it is about |
-| Ask another app or a partner | `calls: [payments]` in `app.yaml`, then `Calls.to("payments", "POST /holds").key(key).send()`. While it gives no answer, the message waits |
+| Ask another app or a partner | `calls: [payments]` in `app.yaml`, then `Calls.to("payments", "POST /holds").key(key).send()`. While it gives no answer, the message waits. When it says 500, the message has failed and comes again later |
 | Know what went wrong | A message that failed five times is put aside, and stands on the morning list of your team |
+| Take from a second topic | One worker takes from one topic. `pave app add mailer --type worker` makes another. Two workers on one topic each get every message |
 | Do work at night | `pave app add tidy --type job` |
 
 How to run it: [docs/run.md](docs/run.md). When it fails: [docs/when-it-fails.md](docs/when-it-fails.md). What speaks with the platform: [src/platform/](src/platform/).

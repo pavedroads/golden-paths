@@ -1,2 +1,2 @@
 -- For your laptop only. Invent every name.
-insert into work (id) values ('example-1'), ('example-2');
+insert into work (component, id) values ('starter-type', 'example-1'), ('starter-type', 'example-2');

@@ -1,5 +1,6 @@
 // What can be seen in the files of the types without a cluster: names, versions, and that every default is safe.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parse } from 'yaml'
@@ -21,6 +22,17 @@ test('each file is called after its type and its version', () => {
     assert.equal(name, `${type.metadata.name.replace(/^paved-/, '')}-${type.metadata.annotations['pavedroads.dev/version']}.yaml`)
     assert.match(type.apiVersion, /^openriti\.dev\//)
   }
+})
+
+test('a version that is on main never changes, because apps use it and the clusters read main', t => {
+  const git = (...words: string[]) => execFileSync('git', words, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  try { git('fetch', '--quiet', 'origin', 'main') } catch (error) {
+    if (process.env.CI) throw error
+    return t.skip('GitHub gives no answer, so there is nothing to compare with.')          // on a train. The check of the pull request looks again
+  }
+  for (const path of git('ls-tree', '-r', '--name-only', 'FETCH_HEAD', 'types/').trim().split('\n'))
+    assert.equal(files.find(file => `types/${file.name}` === path)?.text, git('show', `FETCH_HEAD:${path}`), `${path} is in use. Leave it as it is, and write the next version beside it`)
+  for (const [build, types] of Object.entries(parse(git('show', 'FETCH_HEAD:versions.yaml')))) assert.deepEqual(versions[build], types, `${build} is in use. Write a line for the next version of the shared build`)
 })
 
 test('every version of the shared build names types that are here', () => {

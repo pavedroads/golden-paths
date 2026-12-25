@@ -32,7 +32,7 @@ public final class Lines {
     public static void printError(String event, Throwable error, Object... fields) {
         var ours = Stream.of(error.getStackTrace()).filter(place -> place.getClassName().matches("(app|platform)\\..*")).toList();
         var place = ours.stream().filter(one -> one.getClassName().startsWith("app.")).findFirst().or(() -> ours.stream().findFirst());
-        print(event, Stream.concat(Stream.of("level", "error", "error", error.getClass().getSimpleName(), "at", place.map(one -> one.getFileName() + ":" + one.getLineNumber()).orElse(null)), Stream.of(fields)).toArray());
+        print(event, Stream.concat(Stream.of("level", "error", "error", error.getClass().getSimpleName(), "code", error instanceof NoAnswer no ? no.code : null, "at", place.map(one -> one.getFileName() + ":" + one.getLineNumber()).orElse(null)), Stream.of(fields)).toArray());
         if (System.console() != null && System.console().isTerminal()) error.printStackTrace();      // somebody runs it on their own laptop
     }
 

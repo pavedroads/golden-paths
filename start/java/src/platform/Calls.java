@@ -12,7 +12,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Calls another app or a partner. The platform gives <NAME>_URL for each one under `calls` in app.yaml, and a pass that says who we are.
+ * Calls another app, a partner, or another component of this app that stands under `uses`.
+ * The platform gives <NAME>_URL for each one, and a pass that says who we are.
  * Calls.to("payments", "POST /holds").body(Map.of("amount", 1250)).key("r-17").send()
  */
 public final class Calls {
@@ -47,7 +48,7 @@ public final class Calls {
         return Traces.trace(name + " " + words[0], Traces.Kind.CALLS, null, () -> {
             var request = HttpRequest.newBuilder(address).timeout(within).header("content-type", "application/json")
                 .method(words[0], body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body)));
-            Path pass = Path.of("/run/passes/" + name);          // the cluster renews it, so we read it for each call
+            Path pass = Path.of("/run/passes/" + (App.components().contains(name) ? App.NAME : name));          // the cluster renews it, so we read it for each call
             if (secret != null) request.header("authorization", "Bearer " + secret);
             else if (Files.exists(pass)) request.header("authorization", "Bearer " + Files.readString(pass).strip());
             if (key != null) request.header("idempotency-key", key);
@@ -56,9 +57,9 @@ public final class Calls {
             try {
                 answer = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
             } catch (IOException error) {
-                throw new NoAnswer(name + " gave no answer within " + within.toMillis() + " ms.");
+                throw new NoAnswer(name + " gave no answer within " + within.toMillis() + " ms.", name, null);
             }
-            if (answer.statusCode() >= 500) throw new NoAnswer(name + " says " + answer.statusCode() + ".");
+            if (answer.statusCode() >= 500) throw new NoAnswer(name + " says " + answer.statusCode() + ".", name, answer.statusCode());
             return new Reply(answer.statusCode(), answer.body().length == 0 ? JSON.nullNode() : JSON.readTree(answer.body()));
         });
     }

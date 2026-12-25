@@ -15,7 +15,17 @@ components:
     type: worker
     calls: [payments]
     uses: [db, asked]
+  mailer:
+    type: worker
+    uses: [db, asked]
+  desk:
+    type: api
+    openTo: {agents: [read]}
   job:
+    type: job
+    schedule: by hand
+    uses: [db]
+  tidy:
     type: job
     schedule: by hand
     uses: [db]

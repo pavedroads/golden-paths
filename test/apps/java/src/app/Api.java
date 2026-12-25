@@ -16,6 +16,9 @@ public class Api implements Component {
             "GET /slow", new Route("anybody", _ -> { Thread.sleep(800); return Answer.of("done"); }),
             "POST /form", new Route("ask", call -> Answer.of(303, inOrder("amount", call.body().path("amount").asString(), "caller", call.caller())).with(Map.of("location", "/there"))),
             "GET /balances/{business}", new Route("read", call -> Answer.of(inOrder("business", call.path().get("business"), "day", call.query().get("day"), "caller", call.caller()))),
+            "GET /hello/{name}", new Route("anybody", call -> Answer.of(call.path().get("name"))),
+            "GET /far", new Route("anybody", _ -> Answer.of(303, null).with(Map.of("location", "/people/Łukasz"))),
+            "POST /holds/{id}/release", new Route("ask", call -> Keys.answerOnce(call, _ -> Answer.of(201, call.path().get("id")))),
             "GET /broken", new Route("ask", _ -> { throw new IllegalStateException("an invented name"); }),
             "POST /refunds", new Route("ask", call -> Keys.answerOnce(call, query -> {
                 String id = call.body().path("id").asString();

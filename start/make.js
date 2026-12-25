@@ -1,7 +1,7 @@
 // Makes a finished app from the answers. Pave does this for `pave app create` and `pave app add`; by hand:
 //   node start/make.js /tmp/refunds name=refunds owner=checkout "purpose=Gives a customer their money back" tier=critical data=confidential type=api language=node
 // The same answers give the same files, letter for letter.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { parse } from 'yaml'
 
@@ -46,8 +46,21 @@ export function add({ language, type, component, name }, start = import.meta.dir
 }
 
 if (import.meta.main) {
-  const [folder, ...answers] = process.argv.slice(2)
-  for (const [path, text] of make(Object.fromEntries(answers.map(answer => answer.split(/=(.*)/s))))) {
+  const [folder, ...words] = process.argv.slice(2), answers = Object.fromEntries(words.map(word => word.split(/=(.*)/s)))
+  /** @param {string[]} problems */
+  const stop = problems => { if (problems.length > 0) { console.error(problems.join('\n')); process.exit(3) } }
+  const needed = ['name', 'owner', 'purpose', 'tier', 'data', 'type', 'language'], languages = readdirSync(import.meta.dirname, { withFileTypes: true }).filter(file => file.isDirectory()).map(file => file.name)
+  stop([
+    ...folder ? [] : ['Where shall the app go? Name a folder first: node start/make.js /tmp/refunds name=refunds ...'],
+    ...needed.filter(word => !answers[word]).map(word => `${word} is missing. Write ${word}=...`),
+    ...Object.keys(answers).filter(word => !needed.includes(word)).map(word => `There is no word ${word}. We know: ${needed.join(', ')}`)
+  ])
+  const types = languages.includes(answers.language) ? readdirSync(join(import.meta.dirname, answers.language, 'types')) : []
+  stop(types.length === 0 ? [`There is no starter code in ${answers.language}. We have: ${languages.join(', ')}`] : types.includes(answers.type) ? [] : [`There is no ${answers.type} in ${answers.language}. We have: ${types.join(', ')}`])
+  stop(existsSync(folder) && readdirSync(folder).length > 0 ? [`${folder} is not empty, and nothing in it shall be lost. Name a new folder.`] : [])
+  const files = make(answers), { checkFile } = await import('@pavedroads/specs')          // not above: Pave uses make and add without it
+  stop((await checkFile('app.yaml', files.get('app.yaml') ?? '')).problems.map(problem => `app.yaml, line ${problem.line}: ${problem.message}`))
+  for (const [path, text] of files) {
     mkdirSync(dirname(join(folder, path)), { recursive: true })
     writeFileSync(join(folder, path), text)
   }
