@@ -2,7 +2,7 @@
 // It takes an ask once. The same ask again, with the same Idempotency-Key, gets the first answer and does nothing new.
 import { createServer, type IncomingMessage } from 'node:http'
 
-const { PORT = '8080' } = process.env
+const { PORT = '8080', LISTEN_ON } = process.env
 const done = new Map<string, { id: number; amount: string }>()
 let asked = 0
 
@@ -31,7 +31,7 @@ const server = createServer(async (request, reply) => {
   const answer = { id: done.size + 1, amount: String(amount) }
   done.set(key, answer)
   say(201, answer)
-}).listen(Number(PORT), () => console.log(JSON.stringify({ time: new Date().toISOString(), level: 'info', event: 'ready' })))
+}).listen(Number(PORT), LISTEN_ON, () => console.log(JSON.stringify({ time: new Date().toISOString(), level: 'info', event: 'ready' })))
 
 process.on('SIGTERM', () => {
   server.close(() => process.exit(0))

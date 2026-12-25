@@ -5,7 +5,7 @@
 //   JOB: bad     the job ends with an error           JOB: slow    the job never ends
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 
-const { VERSION = 'v0', FAIL = '0', SLOW = '0', HANG = 'no', ILL = 'no', JOB = 'good', PORT = '8080' } = process.env
+const { VERSION = 'v0', FAIL = '0', SLOW = '0', HANG = 'no', ILL = 'no', JOB = 'good', PORT = '8080', LISTEN_ON } = process.env
 const seen = new Map<string, number>()      // the number of a call, and how often it came
 let turn = 0
 
@@ -36,7 +36,8 @@ if (component === 'job') {
   print('ended', { well: JOB === 'good' })
   process.exitCode = JOB === 'good' ? 0 : 1
 } else {
-  const server = createServer(answer).listen(Number(PORT), () => print('ready', { component }))
+  // On a laptop `pave app run` says 127.0.0.1 here, so nobody else in a café reaches it. In a cluster the wall around the app does that.
+  const server = createServer(answer).listen(Number(PORT), LISTEN_ON, () => print('ready', { component }))
   // The proxies close a quiet connection after an hour. If we did it first, a call could arrive at a closing one and be lost.
   server.keepAliveTimeout = 65 * 60_000
   process.on('SIGTERM', () => {

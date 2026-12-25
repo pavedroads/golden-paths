@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 
-const { PRACTICE_APP_URL = '', CALLS_A_MINUTE = '60', PORT = '8080' } = process.env
+const { PRACTICE_APP_URL = '', CALLS_A_MINUTE = '60', PORT = '8080', LISTEN_ON } = process.env
 const answers: Record<string, number> = {}
 
 async function call(): Promise<string> {
@@ -33,7 +33,7 @@ const server = createServer(async (request, reply) => {
     : { answers }
   reply.writeHead(200, { 'content-type': 'application/json' })
   reply.end(JSON.stringify(body))
-}).listen(Number(PORT), () => console.log(JSON.stringify({ time: new Date().toISOString(), level: 'info', event: 'ready', calls: PRACTICE_APP_URL, aMinute: Number(CALLS_A_MINUTE) })))
+}).listen(Number(PORT), LISTEN_ON, () => console.log(JSON.stringify({ time: new Date().toISOString(), level: 'info', event: 'ready', calls: PRACTICE_APP_URL, aMinute: Number(CALLS_A_MINUTE) })))
 
 if (PRACTICE_APP_URL && Number(CALLS_A_MINUTE) > 0) setInterval(call, 60_000 / Number(CALLS_A_MINUTE))
 
