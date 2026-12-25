@@ -1,0 +1,12 @@
+apiVersion: pavedroads.dev/v1
+kind: Path
+name: connect-a-partner
+owner: platform
+purpose: From the wish to call another company to a way out that only this app has
+version: 1
+covers: [api, web, worker, job, custom]
+youGive: [the partner, which app calls them, what data leaves us, why]
+wePromise: {result: "Security has said yes or no, the same working day, for a company that they have checked before", within: 1 day}
+undo: take the partner out of `calls` in app.yaml
+fails: {nobody-knows-this-company: 3, not-your-role: 5, security-says-no: 6, the-platform-failed: 9}
+test: paths/connect-a-partner
