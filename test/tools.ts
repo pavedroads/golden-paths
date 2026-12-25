@@ -52,7 +52,7 @@ export type Program = Awaited<ReturnType<typeof run>>
 /** Starts a component from the folder that lies in the image as /app, the way the cluster does. It ends with the test. */
 export async function run(t: { after: (work: () => unknown) => void }, place: string, component: string, environment: Record<string, string> = {}) {
   const [command, ...words] = existsSync(join(place, 'app.jar')) ? [join(jdk, 'bin/java'), '-XX:MaxRAMPercentage=60', '-jar', 'app.jar'] : [process.execPath, 'src/main.ts']
-  const program = spawn(command, [...words, component], { cwd: place, env: { PATH: process.env.PATH, PORT: '0', CALLBACK_PORT: '0', ...environment }, stdio: ['ignore', 'pipe', 'inherit'] })
+  const program = spawn(command, [...words, component], { cwd: place, env: { PATH: process.env.PATH, PORT: '0', CALLBACK_PORT: '0', LISTEN_ON: '127.0.0.1', ...environment }, stdio: ['ignore', 'pipe', 'inherit'] })
   t.after(() => program.kill('SIGKILL'))
   const lines: Record<string, any>[] = []
   createInterface(program.stdout).on('line', line => lines.push(JSON.parse(line)))
@@ -76,11 +76,12 @@ export async function server(image: string, port: number, environment: Record<st
   return execFileSync('docker', ['port', name, String(port)]).toString().trim().split('\n')[0]
 }
 
-const imageOf = (type: string, name: string) => readFileSync(`types/${type}.yaml`, 'utf8').split('\n').find(line => line.includes(`${name}:`) || line.includes(`${name}@`))!.trim().split(' ')[1]
+/** The image that stands in our type. In a cluster it comes from the store there, here from GitHub's: the digest is the same. */
+const imageOf = (type: string, line: RegExp) => line.exec(readFileSync(`types/${type}.yaml`, 'utf8'))![1].replace('store.pavedroads.internal/', 'ghcr.io/')
 
 /** An empty PostgreSQL, from the image that stands in our type. */
 export async function postgres(): Promise<string> {
-  const address = await server(imageOf('database-1.6.2', 'postgresql'), 5432, {}, ['bash', '/files/start.sh'], {
+  const address = await server(imageOf('database-1.6.2', /imageName: (\S+)/), 5432, {}, ['bash', '/files/start.sh'], {
     'start.sh': "initdb -D /tmp/db -U app --auth=trust > /dev/null && echo 'host all all all trust' >> /tmp/db/pg_hba.conf && exec postgres -D /tmp/db -c 'listen_addresses=*' -c fsync=off -c lock_timeout=10s\n"
   })
   return `postgresql://app:none@${address}/postgres`
@@ -90,7 +91,7 @@ export async function postgres(): Promise<string> {
 export async function topic(name: string, sender: string, worker: string): Promise<{ sender: string; worker: string; setup: NatsConnection }> {
   const may = (user: string, more: string[] = []) => ({ user, password: 'none', permissions: { publish: { allow: [name, '$JS.API.INFO', `$JS.API.STREAM.INFO.${name}`, ...more] }, subscribe: { allow: ['_INBOX.>'] } } })
   const users = [{ user: 'setup', password: 'none' }, may(sender), may(worker, [`$JS.API.CONSUMER.INFO.${name}.${worker}`, `$JS.API.CONSUMER.MSG.NEXT.${name}.${worker}`, `$JS.ACK.${name}.${worker}.>`, `$JS.ACK.*.*.${name}.${worker}.>`])]
-  const address = await server(imageOf('topic-1.2.0', '/nats'), 4222, {}, ['--config', '/files/nats.conf'], { 'nats.conf': JSON.stringify({ listen: '0.0.0.0:4222', jetstream: { store_dir: '/tmp/data' }, authorization: { users } }) })
+  const address = await server(imageOf('topic-1.2.0', /image: (\S+\/nats[:@]\S+)/), 4222, {}, ['--config', '/files/nats.conf'], { 'nats.conf': JSON.stringify({ listen: '0.0.0.0:4222', jetstream: { store_dir: '/tmp/data' }, authorization: { users } }) })
   const setup = await connect({ servers: address, user: 'setup', pass: 'none', waitOnFirstConnect: true })
   after(() => setup.close())
   const manager = await jetstreamManager(setup)

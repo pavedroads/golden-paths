@@ -74,6 +74,13 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     assert.deepEqual(await reply.json(), { caller: 'partner/card-processor', letters: 16 })
     assert.equal((await fetch(`${api.address()}/callbacks/card-processor`, { method: 'POST' })).status, 404, 'not at the front door')
     assert.deepEqual([(await fetch(`${api.address()}/health`)).status, (await fetch(`${api.address()}/ready`)).status], [200, 200])
+
+    // LISTEN_ON: only this address of the computer answers. Without it every one does.
+    const other = (program: Awaited<ReturnType<typeof run>>) => fetch(`${program.address().replace('127.0.0.1', '127.0.0.2')}/health`)
+    await assert.rejects(other(api))
+    const open = await run(t, app, 'api', { LISTEN_ON: '0.0.0.0' })
+    await open.line('ready')
+    assert.equal((await other(open)).status, 200)
   })
 
   test(`${language}: each step runs once, however many copies start, and the version before still starts`, async t => {

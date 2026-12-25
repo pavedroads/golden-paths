@@ -13,7 +13,7 @@ This code is yours. Read it, use it, change it when you have to. Newer starter c
 | `Topic.java` | `work`: taking messages. `publish`: sending one that may get lost |
 | `Run.java` | `Run.once`: a job that ends well, or says that it did not |
 | `Settings.java` | `setting`: a setting or a secret from `app.yaml` |
-| `Lines.java` | `print`: one line for what happened. A field that is not on its list is hidden |
+| `Lines.java` | `print`: one line for what happened. A field that is not on its list is hidden, and so is the text of an error. The name of its class and its place in the code are not |
 | `Traces.java` | `trace`: how long a piece of work took |
 | `Stop.java` | `before`: what has to end well before the program does |
 | `App.java`, `Component.java` | What `app.yaml` says, and what the platform can start |

@@ -1,0 +1,126 @@
+# The home of one app in one environment. OpenRiti calls it a cell.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterProjectType
+metadata:
+  name: paved-app
+  annotations:
+    openriti.dev/description: The home of an app
+    pavedroads.dev/version: 1.1.0
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [app]
+      properties:
+        app: {type: string}
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        owner: {type: string, default: nobody}
+        tier: {type: string, default: standard}
+        data: {type: string, default: internal}
+        # Which line holds the good version of each component, for whoever goes back by hand: {"api":"next"}
+        back: {type: string, default: "{}"}
+        # One login for each component and resource. The url holds {{ .password }}, never a password.
+        logins:
+          type: array
+          default: []
+          items:
+            type: object
+            required: [secret, user, url]
+            properties:
+              secret: {type: string}
+              user: {type: string}
+              url: {type: string}
+  resources:
+    - id: cell-namespace
+      template:
+        apiVersion: v1
+        kind: Namespace
+        metadata:
+          name: ${metadata.namespace}
+          labels: |
+            ${riti_merge(metadata.labels, {
+              "pavedroads.dev/app": parameters.app,
+              "pavedroads.dev/owner": environmentConfigs.owner,
+              "pavedroads.dev/tier": environmentConfigs.tier,
+              "pavedroads.dev/data": environmentConfigs.data,
+              "pod-security.kubernetes.io/enforce": "restricted",
+              "pod-security.kubernetes.io/warn": "restricted"
+            })}
+          annotations:
+            pavedroads.dev/back: ${environmentConfigs.back}
+    # Closed both ways, also for a pod that none of our types made.
+    - id: closed-at-first
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumNetworkPolicy
+        metadata:
+          name: closed-at-first
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          endpointSelector: {}
+          ingress:
+            - {}
+          egress:
+            - {}
+    # A mistake such as forty copies, or a job that starts itself again and again, stays in this cell. It is enough for three
+    # components with two copies each, twice during a release, a database, a topic, files, and room for jobs.
+    - id: no-more-than
+      template:
+        apiVersion: v1
+        kind: ResourceQuota
+        metadata:
+          name: no-more-than
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          hard:
+            pods: "40"
+    - id: password
+      template:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: Password
+        metadata:
+          name: password
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          length: 32
+          digits: 8
+          symbols: 0
+          noUpper: false
+          allowRepeat: true
+    # Made once in the cluster of the app, and never changed by itself. Nobody else ever holds the value.
+    - id: login
+      forEach: ${environmentConfigs.logins}
+      var: login
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${login.secret}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshPolicy: CreatedOnce
+          target:
+            name: ${login.secret}
+            creationPolicy: Owner
+            template:
+              type: kubernetes.io/basic-auth
+              metadata:
+                labels:
+                  cnpg.io/reload: "true"
+              data:
+                username: ${login.user}
+                password: "p{{ .password }}"
+                url: ${login.url}
+          dataFrom:
+            - sourceRef:
+                generatorRef:
+                  apiVersion: generators.external-secrets.io/v1alpha1
+                  kind: Password
+                  name: password

@@ -32,6 +32,11 @@ test('every version of the shared build names types that are here', () => {
   }
 })
 
+test('a cell holds forty pods and not one more', () => {
+  const newest = files.filter(file => file.type.metadata.name === 'paved-app').at(-1)!
+  assert.deepEqual(newest.type.spec.resources.find((one: any) => one.template.kind === 'ResourceQuota').template.spec, { hard: { pods: '40' } })
+})
+
 test('every default is safe: no root, no extra powers, small, closed', () => {
   for (const { name, type } of files.filter(file => PROGRAMS.includes(file.type.metadata.name.slice(6)))) {
     const [pod] = pods(type.spec), [main] = pod.containers

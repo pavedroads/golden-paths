@@ -21,7 +21,7 @@ public final class Started implements AutoCloseable {
 
     public static Started component(String name) throws IOException {
         var start = new ProcessBuilder(ProcessHandle.current().info().command().orElse("java"), "-cp", System.getProperty("java.class.path"), "Main", name).redirectError(ProcessBuilder.Redirect.INHERIT);
-        start.environment().putAll(Map.of("PORT", "0"));
+        start.environment().putAll(Map.of("PORT", "0", "LISTEN_ON", "127.0.0.1"));
         Process program = start.start();
         var lines = program.inputReader();
         for (String line = lines.readLine(); line != null; line = lines.readLine()) {
