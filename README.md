@@ -11,6 +11,8 @@ Start an app, ship a change, connect a partner. Each path says what it promises,
 | `types/` | what stands behind the words `api`, `web`, `worker`, `job`, `custom`, `database`, `topic` and `files` of an `app.yaml`, one file for each version | the cell maker of `pave` |
 | `versions.yaml` | which version of each type an app gets. It follows the shared build that its `ci.yml` names | Pave |
 | `practice/` | three small apps that we practise on: `practice-app` misbehaves when a setting says so, `practice-caller` calls it all day, `practice-partner` plays another company | the night run, and whoever tries the clusters |
+| `practice/shoppers/` | plays the customers of three invented cafés, with one payment a second at most: [how to use it](practice/shoppers/) | whoever wants a release to see real calls |
+| `practice/together/` | all five apps of the demo on one laptop, with one command and without a cluster: [try it](practice/together/) | whoever wants to see them, or changes something between two of them |
 
 ## Try it
 
@@ -24,7 +26,7 @@ PORT=8080 node src/main.ts api
 
 The `README.md` in the new folder has a first change for you. It takes ten minutes. With `language=java` you need Java 25 and Maven, and the command is `mvn verify`.
 
-**Our own tests:** `npm ci && npm test`, with Docker. They play every scene twice, once in each language, against a real PostgreSQL and a real NATS. Without Java 25 and Maven on your computer, the Java half is skipped, and says so.
+**Our own tests:** `npm ci && npm test`, with Docker. They play every scene twice, once in each language, against a real PostgreSQL and a real NATS. Without Java 25 and Maven on your computer, the Java half is skipped, and says so. The tests of `practice/together/` start five apps and take minutes, so they have [a command of their own](practice/together/README.md#the-tests).
 
 **Walk a path:** `node paths/walk.ts start-an-app practice-2027-01 --plan`. It types what a person would type, with the command `pave`, and only for names that begin with `practice-`.
 
