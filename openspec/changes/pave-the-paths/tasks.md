@@ -1,5 +1,7 @@
 # Tasks
 
+A task gets its tick when its whole test has passed. Each open one says what is missing, and often what was seen already.
+
 ## 1. Try what nobody has tried
 
 - [ ] 1.1 Release a small `api` with a copy of its type that is older than the type in the cluster. See that OpenRiti runs the older copy, or write down what it does instead.
