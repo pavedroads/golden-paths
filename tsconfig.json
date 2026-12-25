@@ -19,7 +19,9 @@
     "test",
     "start/*.js",
     "paths",
+    "practice/*/*.ts",
     "practice/*/src",
+    "practice/*/cluster",
     "practice/*/tests"
   ],
   "exclude": [
