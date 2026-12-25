@@ -62,7 +62,9 @@ export async function run(t: { after: (work: () => unknown) => void }, place: st
   }
   const line = (event: string) => until(event, () => lines.some(one => one.event === event))
   const address = (door = 0) => `http://127.0.0.1:${lines.filter(one => one.event === 'ready')[door].port}`
-  return { lines, ended, line, until, address, stop: () => program.kill('SIGTERM'), kill: () => program.kill('SIGKILL') }
+  // Ctrl+C in a terminal can bring both signals. A program stops once.
+  const stop = () => { program.kill('SIGTERM'); program.kill('SIGINT') }
+  return { lines, ended, line, until, address, stop, kill: () => program.kill('SIGKILL') }
 }
 
 /** A server in Docker on a free port of this computer. It goes with the test. */
