@@ -34,11 +34,13 @@ export function copiesIn(place: string): Map<string, string> {
 }
 const own = () => OWN ? copiesIn(OWN) : new Map<string, string>()
 
-/** What the repository of an app is called: the name of today, then the one from before. `org` has the only list. For a minute after a new name there, GitHub knows only the old one. */
-export function repositoryOf(app: string, list: Record<string, string | { was?: string }>): string[] {
-  const today = Object.entries(list).find(([repository, line]) => repository === app || (line as { was?: string }).was === app)?.[0]
+/** What the repository of an app is called: the name of today, then the one from before. `org` has the only list. For a minute after a new name there, GitHub knows only the old one.
+ *  Only a repository that is called after the app counts, whatever a line says it was. What we find here gets started, so nobody guesses between two. */
+export function repositoryOf(app: string, list: Record<string, unknown>): string[] {
+  const [today, ...more] = Object.keys(list).filter(repository => repository.replace(/^app-(api|web|worker|job|custom)-/, '') === app)
   if (!today) throw new Error(`The list of our repositories (repositories.yaml in org) has none for ${app}.`)
-  return today === app ? [app] : [today, app]
+  if (more.length) throw new Error(`The list of our repositories (repositories.yaml in org) has two for ${app}: ${[today, ...more].join(' and ')}. An app has only one.`)
+  return (list[today] as { was?: unknown } | null)?.was === app ? [today, app] : [today]
 }
 
 /** An app that lies in APPS is taken from there, and every other one from `main` on GitHub. Says in one line which is which. */
