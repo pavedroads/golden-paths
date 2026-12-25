@@ -87,7 +87,7 @@ test('The same night twice pays nobody twice', { timeout: 60_000 }, async () => 
 test('A stranger reads nothing, and the no says what happened and where to read on', async () => {
   const no = await fetch(`${place.addressOf('payments')}/payments?business=${cafe.business}`), body = await no.json()
   assert.equal(no.status, 403)
-  assert.match(body.message, /^public may not "read" at payments/)
+  assert.match(body.message, /^This call came without a pass, so payments does not know who wants to "read"/)
   assert.match(body.page, /^https:/)
   assert.equal((await fetch(`${place.addressOf('refunds')}/refunds`, { method: 'POST' })).status, 200, 'refunds has no public address, so the door itself answers')
 })
