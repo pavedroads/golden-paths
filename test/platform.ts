@@ -1,5 +1,6 @@
 // The starter code against real servers: PostgreSQL and NATS from the images in our types, and programs that start and stop like in a cell.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
@@ -152,6 +153,12 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     const other = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`
     const more = { DB_URL, PAYMENTS_URL: other, OTEL_EXPORTER_OTLP_ENDPOINT: other }
 
+    // The database of the version before: its table knows no address yet, and one call has its answer already.
+    const digest = (id: string) => createHash('sha256').update(JSON.stringify({ id })).digest('hex')
+    await rows('create table answers (key text primary key, digest text not null, body json, at timestamptz not null default now())')
+    const before = (id: string) => rows(`insert into answers (key, digest, body) values ('public ${id}', '${digest(id)}', '{"refund":"${id}"}')`)
+    await before('r-early')
+
     const api = await run(t, app, 'api', { ...more, ASKED_URL: asked.of('refunds-api') })
     await api.line('ready')
     const first = await ask(api.address(), 'r-1')
@@ -161,6 +168,11 @@ export async function playPlatform(language: Answers['language']): Promise<void>
     assert.equal((await ask(api.address(), 'r-2', 'r-1')).status, 409, 'the same key with another body')
     const release = (id: string) => fetch(`${api.address()}/holds/${id}/release`, { method: 'POST', headers: { 'idempotency-key': 'one' } }).then(answer => answer.status)
     assert.deepEqual([await release('h-1'), await release('h-1'), await release('h-2')], [201, 200, 409], 'the same key at another address')
+    // During a release the version before answers beside this one, with the table as it is now. Each of the two knows what the other one answered.
+    await before('r-beside')
+    for (const id of ['r-early', 'r-beside']) assert.deepEqual(await ask(api.address(), id).then(async answer => [answer.status, await answer.json()]), [200, { refund: id }], id)
+    assert.equal((await ask(api.address(), 'r-other', 'r-beside')).status, 409, 'with another body')
+    assert.deepEqual(await rows("select digest from answers where key = 'public r-1'"), [{ digest: digest('r-1') }], 'the version before looks at this alone')
     for (const key of ['', 'x'.repeat(201)]) assert.equal((await ask(api.address(), 'r-3', key)).status, 400, 'no key, and one that is too long')
     // One that is too big for a topic is refused at once. If one stands in the table all the same, the others go past it.
     assert.equal((await ask(api.address(), 'x'.repeat(1024 * 1024 - 60), 'big')).status, 413)
