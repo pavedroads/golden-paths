@@ -30,10 +30,16 @@ export function make({ language, type, ...answers }, start = import.meta.dirname
   return new Map([...files].map(([path, text]) => [path, fill(path, text, { ...answers, component: type })]))
 }
 
+/** @param {string} name */
+const classOf = name => name.replace(/(^|-)(.)/g, (_, dash, letter) => letter.toUpperCase())
+
 /** The files and the lines of app.yaml that one more component needs. @param {Record<string, string>} what */
 export function add({ language, type, component, name }, start = import.meta.dirname) {
-  const files = new Map(read(join(start, language, 'types', type))
-    .map(([path, text]) => [path.replace(new RegExp(`(^|/)${type}(?=[./])`), `$1${component}`), fill(path, text, { name, component })]))
+  // job.ts becomes payout-file.ts. In Java the class Job and its test JobTest become PayoutFile and PayoutFileTest.
+  const inPath = new RegExp(`(^|/)${type}(?=[./])`), inJava = new RegExp(`\\b${classOf(type)}(?=(Test)?\\b)`, 'g')
+  const files = new Map(read(join(start, language, 'types', type)).map(([path, text]) => path.endsWith('.java')
+    ? [path.replace(inJava, classOf(component)), fill(path, text.replace(inJava, classOf(component)), { name, component })]
+    : [path.replace(inPath, `$1${component}`), fill(path, text, { name, component })]))
   const app = parse(files.get('app.yaml') ?? '')
   for (const path of ['app.yaml', 'README.md']) files.delete(path)          // the app has its own
   return { files, component: app.components[component], resources: app.resources ?? {} }

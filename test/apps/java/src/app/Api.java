@@ -1,0 +1,34 @@
+package app;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import platform.Component;
+import platform.Keys;
+import platform.Outbox;
+import platform.Serve;
+import platform.Serve.Answer;
+import platform.Serve.Route;
+
+public class Api implements Component {
+    @Override
+    public void start() throws Exception {
+        Serve.serve(Map.of(
+            "GET /slow", new Route("anybody", _ -> { Thread.sleep(800); return Answer.of("done"); }),
+            "POST /form", new Route("ask", call -> Answer.of(303, inOrder("amount", call.body().path("amount").asString(), "caller", call.caller())).with(Map.of("location", "/there"))),
+            "GET /balances/{business}", new Route("read", call -> Answer.of(inOrder("business", call.path().get("business"), "day", call.query().get("day"), "caller", call.caller()))),
+            "GET /broken", new Route("ask", _ -> { throw new IllegalStateException("an invented name"); }),
+            "POST /refunds", new Route("ask", call -> Keys.answerOnce(call, query -> {
+                String id = call.body().path("id").asString();
+                Outbox.sendLater(query, "asked", id, Map.of("id", id));
+                return Answer.of(201, Map.of("refund", id));
+            }))
+        ));
+        Serve.servePartners(Map.of("POST /callbacks/card-processor", new Route("reply", call -> Answer.of(inOrder("caller", call.caller(), "letters", call.raw().length)))));
+    }
+
+    private static Map<String, Object> inOrder(Object... words) {
+        var map = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < words.length; i += 2) map.put((String) words[i], words[i + 1]);
+        return map;
+    }
+}
