@@ -81,3 +81,12 @@ test('a pass holds for the called app only, for one hour, and never for the clus
     assert.match(text, /"mountPath": "\/run\/passes", "readOnly": true/, name)
   }
 })
+
+test('every program may send its traces to the collector, and to nobody else on its own', () => {
+  for (const { name, type, text } of files.filter(file => PROGRAMS.includes(file.type.metadata.name.slice(6)))) {
+    assert.match(text, /"name": "OTEL_EXPORTER_OTLP_ENDPOINT", "value": "http:\/\/opentelemetry-collector\.openriti-observability-plane\.svc\.cluster\.local:4318"/, name)
+    const { egress } = type.spec.resources.find((one: any) => one.id === 'wall').template.spec
+    const open = [...egress.matchAll(/"k8s:io\.kubernetes\.pod\.namespace": ([^,\n]+)/g)].map((found: string[]) => found[1])
+    assert.deepEqual(open, ['"kube-system"', '"openriti-observability-plane"', 'r.cell'], name)
+  }
+})

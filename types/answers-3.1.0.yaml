@@ -133,6 +133,7 @@ spec:
                   envFrom: ${configurations.toContainerEnvFrom()}
                   env: |
                     ${parameters.uses.map(u, {"name": u.env, "valueFrom": {"secretKeyRef": {"name": u.secret, "key": "url"}}})
+                      + [{"name": "OTEL_EXPORTER_OTLP_ENDPOINT", "value": "http://opentelemetry-collector.openriti-observability-plane.svc.cluster.local:4318"}]
                       + (environmentConfigs.keys != "" ? [{"name": "CALLER_KEYS", "value": environmentConfigs.keys}] : [])}
                   startupProbe:
                     httpGet:
@@ -268,17 +269,24 @@ spec:
                       operator: NotIn
                       values: |
                         ${["Nobody"] + (environmentConfigs.open ? environmentConfigs.callers : [])}
+          # Every program may send its traces. All else that is open stands in the app file.
           egress: |
-            ${[{}] + (size(parameters.reach) > 0 ? [{
+            ${[{}] + [{
               "toEndpoints": [{"matchLabels": {
                 "k8s:io.kubernetes.pod.namespace": "kube-system",
                 "k8s:k8s-app": "kube-dns"
               }}],
               "toPorts": [{
                 "ports": [{"port": "53", "protocol": "UDP"}, {"port": "53", "protocol": "TCP"}],
-                "rules": {"dns": parameters.reach.map(r, {"matchName": r.host})}
+                "rules": {"dns": (["opentelemetry-collector.openriti-observability-plane.svc.cluster.local"] + parameters.reach.map(r, r.host)).map(host, {"matchName": host})}
               }]
-            }] : []) + parameters.reach.map(r, {
+            }, {
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": "openriti-observability-plane",
+                "k8s:app.kubernetes.io/name": "opentelemetry-collector"
+              }}],
+              "toPorts": [{"ports": [{"port": "4318", "protocol": "TCP"}]}]
+            }] + parameters.reach.map(r, {
               "toEndpoints": [{"matchLabels": {
                 "k8s:io.kubernetes.pod.namespace": r.cell,
                 "k8s:" + r.label: r.value
