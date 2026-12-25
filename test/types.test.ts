@@ -79,6 +79,16 @@ test('no program is started with a command, a file over it, or a command as its 
   }
 })
 
+test('whatever asks for a name outside asks for it once, as it stands', () => {
+  // Kubernetes tries a name with its own three endings first. Our closed names refuse each of them, and Security hears of "many blocked calls".
+  const number = (name: string) => name.match(/\d+/g)!.reduce((sum, part) => sum * 1000 + Number(part), 0)
+  for (const stem of [...PROGRAMS, 'files']) {
+    const newest = files.filter(file => file.name.startsWith(`${stem}-`)).sort((a, b) => number(a.name) - number(b.name)).at(-1)!
+    assert.ok(pods(newest.type).length, newest.name)
+    for (const pod of pods(newest.type)) assert.deepEqual(pod.dnsConfig?.options, [{ name: 'ndots', value: '1' }], newest.name)
+  }
+})
+
 test('every image of somebody else is named by its digest', () => {
   for (const { name, text } of files) for (const [, image] of text.matchAll(/^\s+image(?:Name)?: (.+)$/gm)) {
     if (image !== '${workload.container.image}') assert.match(image, /@sha256:[0-9a-f]{64}$/, name)
