@@ -1,0 +1,69 @@
+# The door for other apps in the same environment. It shares calls between the version of today and the next one.
+# Callers keep the address of the main line's Service. Cilium's proxy on their own node takes the call and picks a version.
+# Who may call stands in the wall of paved-answers, not here.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterEndpointType
+metadata:
+  name: paved-inside
+  annotations:
+    openriti.dev/description: Shares calls from other apps between two versions
+    pavedroads.dev/version: 1.0.0
+spec:
+  validations:
+    - rule: ${backends.all(b, b.protocol == "HTTP")}
+      message: this door only knows HTTP
+    - rule: ${backends.all(b, b.serviceName != "")}
+      message: a version behind this door has no Service
+    - rule: ${backends.exists(b, b.name == "main")}
+      message: the main line does not run here
+  resources:
+    - id: share
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumEnvoyConfig
+        metadata:
+          name: ${metadata.endpointName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+          annotations:
+            # Never "false" here: the called app would then see the node, and not who calls. Every wall would refuse.
+            cec.cilium.io/use-original-source-address: "true"
+        spec:
+          services: |
+            ${backends.filter(b, b.name == "main").map(b, {"name": b.serviceName, "namespace": b.namespace, "ports": [b.port]})}
+          backendServices: |
+            ${backends.map(b, {"name": b.serviceName, "namespace": b.namespace, "number": [string(b.port)]})}
+          resources: |
+            ${[{
+                "@type": "type.googleapis.com/envoy.config.listener.v3.Listener",
+                "name": metadata.endpointName,
+                "filter_chains": [{"filters": [{
+                  "name": "envoy.filters.network.http_connection_manager",
+                  "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
+                    "stat_prefix": metadata.endpointName,
+                    "rds": {"route_config_name": metadata.endpointName},
+                    "http_filters": [{
+                      "name": "envoy.filters.http.router",
+                      "typed_config": {"@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"}}]}}]}]
+              }, {
+                "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+                "name": metadata.endpointName,
+                "virtual_hosts": [{
+                  "name": metadata.endpointName,
+                  "domains": ["*"],
+                  "routes": [{
+                    "match": {"prefix": "/"},
+                    "route": {
+                      "timeout": "15s",
+                      "weighted_clusters": {"clusters": backends.filter(b, b.weight > 0)
+                        .map(b, {"name": b.namespace + "/" + b.serviceName + ":" + string(b.port), "weight": b.weight})}
+                    }
+                  }]
+                }]
+              }] + backends.map(b, {
+                "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
+                "name": b.namespace + "/" + b.serviceName + ":" + string(b.port),
+                "type": "EDS",
+                "connect_timeout": "5s"
+              })}

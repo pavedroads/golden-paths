@@ -1,0 +1,283 @@
+# What stands behind the word `topic`: a small NATS server with JetStream, one for each topic of an app.
+# Every worker has a place of its own in the stream, and its copies share it.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterResourceType
+metadata:
+  name: paved-topic
+  annotations:
+    openriti.dev/description: Messages that wait until a worker has done them
+    pavedroads.dev/version: 1.2.0
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [app, topic]
+      properties:
+        app: {type: string}
+        topic: {type: string}
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        # Everybody who names the topic under `uses` may send.
+        users: {type: array, items: {type: string}, default: []}
+        # Those of type worker also receive.
+        workers: {type: array, items: {type: string}, default: []}
+        # Days that a message stays.
+        days: {type: integer, default: 14}
+  retainPolicy: Delete
+  outputs:
+    - name: host
+      value: ${metadata.resourceName}.${metadata.namespace}.svc.cluster.local
+  resources:
+    - id: password
+      template:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: Password
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          length: 32
+          digits: 8
+          symbols: 0
+          noUpper: false
+          allowRepeat: true
+    - id: setup-login
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${metadata.resourceName}.setup
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshPolicy: CreatedOnce
+          target:
+            name: ${metadata.resourceName}.setup
+            creationPolicy: Owner
+            template:
+              type: Opaque
+              data:
+                password: "p{{ .password }}"
+          dataFrom:
+            - sourceRef:
+                generatorRef:
+                  apiVersion: generators.external-secrets.io/v1alpha1
+                  kind: Password
+                  name: ${metadata.resourceName}
+    - id: config
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        data:
+          nats.conf: |
+            server_name: "${metadata.resourceName}"
+            listen: "0.0.0.0:4222"
+            http: "0.0.0.0:8222"
+            max_payload: 1MB
+            max_connections: 200
+            jetstream: {
+              store_dir: "/data"
+              max_memory_store: 16MB
+              max_file_store: 2GB
+            }
+            authorization: {
+              users: [
+                {user: "setup", password: $SETUP_PASSWORD}
+                ${environmentConfigs.users.map(u,
+                  "{user: \"" + u + "\", password: $P_" + u.replace("-", "_") + ", permissions: {publish: {allow: [\""
+                  + parameters.topic + "\", \"$JS.API.INFO\", \"$JS.API.STREAM.INFO." + parameters.topic + "\""
+                  + (u in environmentConfigs.workers
+                    ? ", \"$JS.API.CONSUMER.INFO." + parameters.topic + "." + u + "\""
+                      + ", \"$JS.API.CONSUMER.MSG.NEXT." + parameters.topic + "." + u + "\""
+                      + ", \"$JS.ACK." + parameters.topic + "." + u + ".>\""
+                      + ", \"$JS.ACK.*.*." + parameters.topic + "." + u + ".>\""
+                    : "")
+                  + "]}, subscribe: {allow: [\"_INBOX.>\"]}}}").join("\n    ")}
+              ]
+            }
+          # Makes the stream and one place for each worker. Running it again changes nothing.
+          setup.sh: |
+            set -eu
+            ask() { nats --server nats://127.0.0.1:4222 --user setup --password "$SETUP_PASSWORD" --timeout 5s req --raw "$1" "$2"; }
+            good() { printf '%s' "$1" | jq -e '.error == null' >/dev/null; }
+            rm -f /tmp/done
+            until ask '$JS.API.INFO' '' >/dev/null 2>&1; do sleep 1; done
+            stream() {
+              answer=$(ask "\$JS.API.STREAM.CREATE.$1" "$2")
+              good "$answer" || answer=$(ask "\$JS.API.STREAM.UPDATE.$1" "$2")
+              good "$answer" || { echo "stream $1: $answer" >&2; exit 1; }
+            }
+            age=$((${environmentConfigs.days} * 86400 * 1000000000))
+            stream "$TOPIC" "{\"name\":\"$TOPIC\",\"subjects\":[\"$TOPIC\"],\"retention\":\"limits\",\"storage\":\"file\",\"max_age\":$age,\"num_replicas\":1,\"discard\":\"old\",\"duplicate_window\":120000000000}"
+            # After five tries NATS tells that it gave up on a message. The message itself stays in the stream, under its number.
+            stream put-aside "{\"name\":\"put-aside\",\"subjects\":[\"\$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.$TOPIC.*\"],\"retention\":\"limits\",\"storage\":\"file\",\"max_age\":$age,\"num_replicas\":1}"
+            for w in $WORKERS; do
+              answer=$(ask "\$JS.API.CONSUMER.CREATE.$TOPIC.$w" "{\"stream_name\":\"$TOPIC\",\"config\":{\"durable_name\":\"$w\",\"name\":\"$w\",\"deliver_policy\":\"new\",\"ack_policy\":\"explicit\",\"ack_wait\":30000000000,\"max_deliver\":5,\"max_ack_pending\":100,\"replay_policy\":\"instant\"}}")
+              good "$answer" || { echo "worker $w: $answer" >&2; exit 1; }
+            done
+            touch /tmp/done
+            echo "ready: $TOPIC, workers: $WORKERS"
+            exec sleep infinity
+    - id: server
+      readyWhen: ${has(applied.server.status.readyReplicas) && applied.server.status.readyReplicas >= 1 && has(applied.server.status.updatedReplicas) && applied.server.status.updatedReplicas >= 1}
+      template:
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          replicas: 1
+          serviceName: ${metadata.resourceName}
+          selector:
+            matchLabels:
+              pavedroads.dev/resource: ${metadata.resourceName}
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: ${metadata.resourceName}
+                pavedroads.dev/app: ${parameters.app}
+                pavedroads.dev/resource: ${metadata.resourceName}
+              annotations:
+                # A new user or worker changes this line, and the server starts again with the new list.
+                pavedroads.dev/list: ${riti_hash(environmentConfigs.users.join(",") + "/" + environmentConfigs.workers.join(",") + "/" + string(environmentConfigs.days))}
+                prometheus.io/scrape: "true"
+                prometheus.io/port: "7777"
+            spec:
+              automountServiceAccountToken: false
+              enableServiceLinks: false
+              terminationGracePeriodSeconds: 30
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                fsGroup: 1000
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+                - name: main
+                  image: docker.io/library/nats:2.15.4-alpine@sha256:b88c8eef9987be4f8a0f6e0e352959f17672557f6d7dd950f007a9533a75a389
+                  args: ["--config", "/etc/topic/nats.conf"]
+                  env: |
+                    ${[{"name": "SETUP_PASSWORD", "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + ".setup", "key": "password"}}}]
+                      + environmentConfigs.users.map(u, {"name": "P_" + u.replace("-", "_"), "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + "." + u, "key": "password"}}})}
+                  ports:
+                    - name: nats
+                      containerPort: 4222
+                      protocol: TCP
+                  readinessProbe:
+                    httpGet:
+                      path: /healthz?js-enabled-only=true
+                      port: 8222
+                    periodSeconds: 3
+                  resources:
+                    requests: {cpu: 20m, memory: 48Mi}
+                    limits: {memory: 192Mi}
+                  securityContext: &closed
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities: {drop: [ALL]}
+                  volumeMounts:
+                    - {name: data, mountPath: /data}
+                    - {name: config, mountPath: /etc/topic, readOnly: true}
+                - name: setup
+                  image: docker.io/natsio/nats-box:0.20.2@sha256:3107e476ce3660cf1f881422a40d43b623fa9fcd5c954ba5bb9400c57c623b48
+                  # The image starts what it is given, so its own start command stays.
+                  args: ["sh", "/etc/topic/setup.sh"]
+                  env:
+                    - name: SETUP_PASSWORD
+                      valueFrom:
+                        secretKeyRef:
+                          name: ${metadata.resourceName}.setup
+                          key: password
+                    - name: TOPIC
+                      value: ${parameters.topic}
+                    - name: WORKERS
+                      value: ${environmentConfigs.workers.join(" ")}
+                    - {name: HOME, value: /tmp}
+                    - {name: XDG_CONFIG_HOME, value: /tmp}
+                    - {name: XDG_DATA_HOME, value: /tmp}
+                  readinessProbe:
+                    exec:
+                      command: ["test", "-f", "/tmp/done"]
+                    periodSeconds: 3
+                  resources:
+                    requests: {cpu: 5m, memory: 8Mi}
+                    limits: {memory: 64Mi}
+                  securityContext: *closed
+                  volumeMounts:
+                    - {name: tmp, mountPath: /tmp}
+                    - {name: config, mountPath: /etc/topic, readOnly: true}
+                - name: figures
+                  image: docker.io/natsio/prometheus-nats-exporter:0.20.3@sha256:d6d0dcd75f37d6703638ab843f7e886e4f580a4fc284417d669098f3a4107e5f
+                  args: ["-port", "7777", "-varz", "-jsz", "consumers", "http://127.0.0.1:8222"]
+                  ports:
+                    - name: figures
+                      containerPort: 7777
+                      protocol: TCP
+                  resources:
+                    requests: {cpu: 5m, memory: 16Mi}
+                    limits: {memory: 64Mi}
+                  securityContext: *closed
+              volumes:
+                - name: config
+                  configMap:
+                    name: ${metadata.resourceName}
+                - name: tmp
+                  emptyDir: {}
+          volumeClaimTemplates:
+            - metadata:
+                name: data
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 3Gi
+    - id: service
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          selector:
+            pavedroads.dev/resource: ${metadata.resourceName}
+          ports:
+            - name: nats
+              port: 4222
+              targetPort: 4222
+              protocol: TCP
+    - id: wall
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumNetworkPolicy
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          endpointSelector:
+            matchLabels:
+              k8s:pavedroads.dev/resource: ${metadata.resourceName}
+          ingress: |
+            ${[{"fromEndpoints": [{"matchLabels": {"k8s:io.kubernetes.pod.namespace": "openriti-observability-plane"}}],
+                "toPorts": [{"ports": [{"port": "7777", "protocol": "TCP"}]}]}]
+              + environmentConfigs.users.map(u, {
+                "fromEndpoints": [{"matchLabels": {
+                  "k8s:pavedroads.dev/app": parameters.app,
+                  "k8s:pavedroads.dev/component": u
+                }}],
+                "toPorts": [{"ports": [{"port": "4222", "protocol": "TCP"}]}]
+              })}
+          egress:
+            - {}

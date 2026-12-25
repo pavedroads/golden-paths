@@ -1,0 +1,298 @@
+# What stands behind the word `files`: SeaweedFS in one small server, which speaks S3.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterResourceType
+metadata:
+  name: paved-files
+  annotations:
+    openriti.dev/description: Files of one app, over S3
+    pavedroads.dev/version: 1.1.0
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [app]
+      properties:
+        app: {type: string}
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        keep: {type: string, default: ""}
+        users: {type: array, items: {type: string}, default: []}
+        copies:
+          type: object
+          default: {}
+          properties:
+            active: {type: boolean, default: false}
+            endpoint: {type: string, default: ""}
+            # The same place for the wall: name, address and port.
+            host: {type: string, default: ""}
+            address: {type: string, default: ""}
+            port: {type: integer, default: 443}
+            bucket: {type: string, default: ""}
+            key: {type: string, default: ""}
+  retainPolicy: Delete
+  outputs:
+    - name: host
+      value: ${metadata.resourceName}.${metadata.namespace}.svc.cluster.local
+  resources:
+    - id: password
+      template:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: Password
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          length: 32
+          digits: 8
+          symbols: 0
+          noUpper: false
+          allowRepeat: true
+    # The program that copies has a login of its own, too.
+    - id: setup-login
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${metadata.resourceName}.setup
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshPolicy: CreatedOnce
+          target:
+            name: ${metadata.resourceName}.setup
+            creationPolicy: Owner
+            template:
+              type: Opaque
+              data:
+                password: "p{{ .password }}"
+          dataFrom:
+            - sourceRef:
+                generatorRef:
+                  apiVersion: generators.external-secrets.io/v1alpha1
+                  kind: Password
+                  name: ${metadata.resourceName}
+    - id: copies-key
+      includeWhen: ${environmentConfigs.copies.active}
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${metadata.resourceName}.copies
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshInterval: 1h
+          secretStoreRef:
+            name: ${dataplane.secretStore}
+            kind: ClusterSecretStore
+          target:
+            name: ${metadata.resourceName}.copies
+            creationPolicy: Owner
+          data:
+            - secretKey: id
+              remoteRef:
+                key: ${environmentConfigs.copies.key}
+                property: id
+            - secretKey: secret
+              remoteRef:
+                key: ${environmentConfigs.copies.key}
+                property: secret
+    - id: config
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        data:
+          # Writes the list of logins from the environment, then starts the server.
+          start.sh: |
+            set -eu
+            {
+              printf '{"identities":[{"name":"setup","credentials":[{"accessKey":"setup","secretKey":"%s"}],"actions":["Admin"]}' "$SETUP_PASSWORD"
+              for u in $USERS; do
+                eval "p=\$P_$(printf '%s' "$u" | tr - _)"
+                printf ',{"name":"%s","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:files","Write:files","List:files","Tagging:files"]}' "$u" "$u" "$p"
+              done
+              printf ']}'
+            } > /run/s3/s3.json
+            exec /usr/bin/weed -logtostderr=true server -dir=/data -ip=127.0.0.1 -ip.bind=0.0.0.0 -volume.max=8 -master.volumeSizeLimitMB=512 -filer -s3 -s3.port=8333 -s3.port.iceberg=0 -s3.port.lance=0 -s3.iam=false -s3.config=/run/s3/s3.json
+          copy.sh: |
+            set -eu
+            export RCLONE_CONFIG_HERE_TYPE=s3 RCLONE_CONFIG_HERE_PROVIDER=SeaweedFS RCLONE_CONFIG_HERE_ENDPOINT=http://127.0.0.1:8333 RCLONE_CONFIG_HERE_ACCESS_KEY_ID=setup RCLONE_CONFIG_HERE_SECRET_ACCESS_KEY="$SETUP_PASSWORD" RCLONE_CONFIG_HERE_FORCE_PATH_STYLE=true
+            export RCLONE_CONFIG_THERE_TYPE=s3 RCLONE_CONFIG_THERE_PROVIDER=Other RCLONE_CONFIG_THERE_ENDPOINT="$COPIES_ENDPOINT" RCLONE_CONFIG_THERE_ACCESS_KEY_ID="$COPIES_ID" RCLONE_CONFIG_THERE_SECRET_ACCESS_KEY="$COPIES_SECRET" RCLONE_CONFIG_THERE_FORCE_PATH_STYLE=true
+            until rclone mkdir here:files; do sleep 2; done
+            touch /tmp/done
+            while true; do
+              if [ -n "$COPIES_ENDPOINT" ]; then
+                rclone copy here:files "there:$COPIES_BUCKET/$COPIES_FOLDER/files" --transfers 2 --stats-one-line && date -u +%FT%TZ > /tmp/last-copy || echo "copy failed" >&2
+              fi
+              sleep 120
+            done
+    - id: server
+      readyWhen: ${has(applied.server.status.readyReplicas) && applied.server.status.readyReplicas >= 1 && has(applied.server.status.updatedReplicas) && applied.server.status.updatedReplicas >= 1}
+      template:
+        apiVersion: apps/v1
+        kind: StatefulSet
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+          annotations:
+            pavedroads.dev/keep: ${environmentConfigs.keep}
+        spec:
+          replicas: 1
+          serviceName: ${metadata.resourceName}
+          selector:
+            matchLabels:
+              pavedroads.dev/resource: ${metadata.resourceName}
+          template:
+            metadata:
+              labels:
+                app.kubernetes.io/name: ${metadata.resourceName}
+                pavedroads.dev/app: ${parameters.app}
+                pavedroads.dev/resource: ${metadata.resourceName}
+              annotations:
+                pavedroads.dev/list: ${riti_hash(environmentConfigs.users.join(","))}
+            spec:
+              automountServiceAccountToken: false
+              enableServiceLinks: false
+              terminationGracePeriodSeconds: 60
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                fsGroup: 1000
+                seccompProfile:
+                  type: RuntimeDefault
+              containers:
+                - name: main
+                  image: docker.io/chrislusf/seaweedfs:4.59@sha256:0ae9cc12ad39b7e8a6dcbe492051e4087cb260dc42c6dbcf006eca3a81a94c44
+                  command: ["sh", "/etc/files/start.sh"]
+                  env: |
+                    ${[
+                      dyn({"name": "SETUP_PASSWORD", "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + ".setup", "key": "password"}}}),
+                      dyn({"name": "USERS", "value": environmentConfigs.users.join(" ")})
+                    ] + environmentConfigs.users.map(u, dyn({"name": "P_" + u.replace("-", "_"), "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + "." + u, "key": "password"}}}))}
+                  ports:
+                    - name: s3
+                      containerPort: 8333
+                      protocol: TCP
+                  readinessProbe:
+                    httpGet:
+                      path: /healthz
+                      port: 8333
+                    periodSeconds: 5
+                    failureThreshold: 6
+                  resources:
+                    requests: {cpu: 30m, memory: 160Mi}
+                    limits: {memory: 512Mi}
+                  securityContext: &closed
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities: {drop: [ALL]}
+                  volumeMounts:
+                    - {name: data, mountPath: /data}
+                    - {name: run, mountPath: /run/s3}
+                    - {name: tmp, mountPath: /tmp}
+                    - {name: config, mountPath: /etc/files, readOnly: true}
+                - name: copy
+                  image: docker.io/rclone/rclone:1.76.1@sha256:4210019c0fae52884a114ea46cff9430ebe50adab4a093a10ee95941e7203417
+                  command: ["sh", "/etc/files/copy.sh"]
+                  env: |
+                    ${[
+                      dyn({"name": "SETUP_PASSWORD", "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + ".setup", "key": "password"}}}),
+                      dyn({"name": "HOME", "value": "/tmp"}),
+                      dyn({"name": "COPIES_ENDPOINT", "value": environmentConfigs.copies.active ? environmentConfigs.copies.endpoint : ""}),
+                      dyn({"name": "COPIES_BUCKET", "value": environmentConfigs.copies.bucket}),
+                      dyn({"name": "COPIES_FOLDER", "value": metadata.namespace + "/" + metadata.resourceName})
+                    ] + (environmentConfigs.copies.active ? [
+                      dyn({"name": "COPIES_ID", "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + ".copies", "key": "id"}}}),
+                      dyn({"name": "COPIES_SECRET", "valueFrom": {"secretKeyRef": {"name": metadata.resourceName + ".copies", "key": "secret"}}})
+                    ] : [
+                      dyn({"name": "COPIES_ID", "value": ""}),
+                      dyn({"name": "COPIES_SECRET", "value": ""})
+                    ])}
+                  readinessProbe:
+                    exec:
+                      command: ["test", "-f", "/tmp/done"]
+                    periodSeconds: 5
+                  resources:
+                    requests: {cpu: 5m, memory: 24Mi}
+                    limits: {memory: 192Mi}
+                  securityContext: *closed
+                  volumeMounts:
+                    - {name: tmp, mountPath: /tmp}
+                    - {name: config, mountPath: /etc/files, readOnly: true}
+              volumes:
+                - name: config
+                  configMap:
+                    name: ${metadata.resourceName}
+                - name: run
+                  emptyDir:
+                    medium: Memory
+                    sizeLimit: 1Mi
+                - name: tmp
+                  emptyDir: {}
+          volumeClaimTemplates:
+            - metadata:
+                name: data
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 10Gi
+    - id: service
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          selector:
+            pavedroads.dev/resource: ${metadata.resourceName}
+          ports:
+            - name: s3
+              port: 8333
+              targetPort: 8333
+              protocol: TCP
+    - id: wall
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumNetworkPolicy
+        metadata:
+          name: ${metadata.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          endpointSelector:
+            matchLabels:
+              k8s:pavedroads.dev/resource: ${metadata.resourceName}
+          ingress: |
+            ${[{}] + environmentConfigs.users.map(u, {
+              "fromEndpoints": [{"matchLabels": {
+                "k8s:pavedroads.dev/app": parameters.app,
+                "k8s:pavedroads.dev/component": u
+              }}],
+              "toPorts": [{"ports": [{"port": "8333", "protocol": "TCP"}]}]
+            })}
+          egress: |
+            ${[{}] + (environmentConfigs.copies.active ? [dyn({
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": "kube-system",
+                "k8s:k8s-app": "kube-dns"
+              }}],
+              "toPorts": [{
+                "ports": [{"port": "53", "protocol": "UDP"}, {"port": "53", "protocol": "TCP"}],
+                "rules": {"dns": [{"matchName": environmentConfigs.copies.host}]}
+              }]
+            }), dyn({
+              "toCIDR": [environmentConfigs.copies.address + "/32"],
+              "toPorts": [{"ports": [{"port": string(environmentConfigs.copies.port), "protocol": "TCP"}]}]
+            })] : [])}

@@ -1,0 +1,11 @@
+apiVersion: pavedroads.dev/v1
+kind: App
+name: practice-partner
+owner: platform
+purpose: Plays another company, so that no practice reaches a real one
+tier: low
+data: internal
+components:
+  api:
+    type: api
+    openTo: {public: [ask]}

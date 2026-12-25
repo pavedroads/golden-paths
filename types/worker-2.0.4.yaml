@@ -1,0 +1,226 @@
+# What stands behind the word `worker`: it takes messages, and nobody can call it.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  name: paved-worker
+  annotations:
+    openriti.dev/description: A program that works through messages
+    pavedroads.dev/version: 2.0.4
+spec:
+  workloadType: deployment
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [app, name]
+      properties:
+        app: {type: string}
+        name: {type: string}
+        health: {type: string, default: /health}
+        reach:
+          type: array
+          default: []
+          items:
+            type: object
+            required: [host, port, cell, label, value]
+            properties:
+              host: {type: string}
+              port: {type: integer}
+              # Not `namespace`: that word belongs to the language of the rules.
+              cell: {type: string}
+              label: {type: string}
+              value: {type: string}
+        uses:
+          type: array
+          default: []
+          items:
+            type: object
+            required: [env, secret]
+            properties:
+              env: {type: string}
+              secret: {type: string}
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        copies: {type: integer, default: 1, minimum: 0, maximum: 20}
+        size: {type: string, enum: [small, medium, large], default: small}
+        owner: {type: string, default: nobody}
+  resources:
+    - id: account
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        automountServiceAccountToken: false
+    - id: deployment
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          namespace: ${metadata.namespace}
+          labels: '${riti_merge(metadata.labels, {"pavedroads.dev/owner": environmentConfigs.owner})}'
+        spec:
+          replicas: ${environmentConfigs.copies}
+          revisionHistoryLimit: 2
+          progressDeadlineSeconds: 300
+          strategy:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 1
+              maxUnavailable: 0
+          selector:
+            matchLabels: ${metadata.podSelectors}
+          template:
+            metadata:
+              labels: |
+                ${riti_merge(metadata.podSelectors, {
+                  "app.kubernetes.io/name": metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName,
+                  "pavedroads.dev/app": parameters.app,
+                  "pavedroads.dev/component": parameters.name
+                })}
+            spec:
+              serviceAccountName: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+              automountServiceAccountToken: false
+              enableServiceLinks: false
+              terminationGracePeriodSeconds: 60
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 65532
+                runAsGroup: 65532
+                fsGroup: 65532
+                seccompProfile:
+                  type: RuntimeDefault
+              dnsConfig:
+                options:
+                  - name: ndots
+                    value: "1"
+              topologySpreadConstraints:
+                - maxSkew: 1
+                  topologyKey: kubernetes.io/hostname
+                  whenUnsatisfiable: ScheduleAnyway
+                  labelSelector:
+                    matchLabels: ${metadata.podSelectors}
+              containers:
+                - name: main
+                  image: ${workload.container.image}
+                  args: |
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
+                  # Only the node asks here. No Service and no wall opens this port.
+                  ports:
+                    - name: health
+                      containerPort: 8080
+                      protocol: TCP
+                  envFrom: ${configurations.toContainerEnvFrom()}
+                  env: |
+                    ${parameters.uses.map(u, {"name": u.env, "valueFrom": {"secretKeyRef": {"name": u.secret, "key": "url"}}})}
+                  startupProbe:
+                    httpGet:
+                      path: ${parameters.health}
+                      port: health
+                    periodSeconds: 2
+                    timeoutSeconds: 2
+                    failureThreshold: 90
+                  readinessProbe:
+                    httpGet:
+                      path: ${parameters.health}
+                      port: health
+                    periodSeconds: 5
+                    timeoutSeconds: 2
+                    failureThreshold: 3
+                  livenessProbe:
+                    httpGet:
+                      path: ${parameters.health}
+                      port: health
+                    periodSeconds: 20
+                    timeoutSeconds: 5
+                    failureThreshold: 3
+                  resources:
+                    requests:
+                      cpu: '${{"small": "50m", "medium": "250m", "large": "1"}[environmentConfigs.size]}'
+                      memory: '${{"small": "64Mi", "medium": "512Mi", "large": "1Gi"}[environmentConfigs.size]}'
+                    limits:
+                      memory: '${{"small": "384Mi", "medium": "1Gi", "large": "2Gi"}[environmentConfigs.size]}'
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities:
+                      drop: [ALL]
+                  volumeMounts:
+                    - name: tmp
+                      mountPath: /tmp
+              volumes:
+                - name: tmp
+                  emptyDir:
+                    sizeLimit: 256Mi
+    - id: settings
+      forEach: ${configurations.toConfigEnvsByContainer()}
+      var: item
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ${item.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        data: |
+          ${item.envs.transformMapEntry(index, env, {env.name: env.value})}
+    - id: secrets
+      forEach: ${configurations.toSecretEnvsByContainer()}
+      var: item
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${item.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshInterval: 1m
+          secretStoreRef:
+            name: ${dataplane.secretStore}
+            kind: ClusterSecretStore
+          target:
+            name: ${item.resourceName}
+            creationPolicy: Owner
+          data: |
+            ${item.envs.map(secret, {
+              "secretKey": secret.name,
+              "remoteRef": {
+                "key": secret.remoteRef.key,
+                ?"property": secret.remoteRef.?property
+              }
+            })}
+    - id: wall
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumNetworkPolicy
+        metadata:
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          endpointSelector:
+            matchLabels: ${metadata.podSelectors}
+          ingress:
+            - {}
+          egress: |
+            ${[{}] + (size(parameters.reach) > 0 ? [{
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": "kube-system",
+                "k8s:k8s-app": "kube-dns"
+              }}],
+              "toPorts": [{
+                "ports": [{"port": "53", "protocol": "UDP"}, {"port": "53", "protocol": "TCP"}],
+                "rules": {"dns": parameters.reach.map(r, {"matchName": r.host})}
+              }]
+            }] : []) + parameters.reach.map(r, {
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": r.cell,
+                "k8s:" + r.label: r.value
+              }}],
+              "toPorts": [{"ports": [{"port": string(r.port), "protocol": "TCP"}]}]
+            })}

@@ -1,0 +1,14 @@
+apiVersion: pavedroads.dev/v1
+kind: App
+name: practice-caller
+owner: platform
+purpose: Calls the practice app all day, as our staff would
+tier: low
+data: internal
+components:
+  api:
+    type: api
+    calls: [practice-app]
+    settings: {CALLS_A_MINUTE: 60}
+    objectives: {within: 30 s}
+    environments: {production: {copies: 1}}

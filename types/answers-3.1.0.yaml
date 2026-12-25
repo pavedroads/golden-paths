@@ -1,0 +1,279 @@
+# What stands behind the words `api` and `web`.
+# parameters: frozen in a release, so they go back with it.
+# environmentConfigs: doors, copies, size, owner. They follow the cell file and stay when a release goes back.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  name: paved-answers
+  annotations:
+    openriti.dev/description: A program that answers calls
+    pavedroads.dev/version: 3.1.0
+spec:
+  workloadType: deployment
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [app, name]
+      properties:
+        app: {type: string}
+        # The name for callers and walls. Two versions side by side share it.
+        name: {type: string}
+        health: {type: string, default: /health}
+        # Every door this component may knock at. The cell maker fills it from calls, uses and partners.
+        reach:
+          type: array
+          default: []
+          items:
+            type: object
+            required: [host, port, cell, label, value]
+            properties:
+              host: {type: string}
+              port: {type: integer}
+              # Not `namespace`: that word belongs to the language of the rules.
+              cell: {type: string}
+              label: {type: string}
+              value: {type: string}
+        # Secrets that the resource types make, one for each component.
+        uses:
+          type: array
+          default: []
+          items:
+            type: object
+            required: [env, secret]
+            properties:
+              env: {type: string}
+              secret: {type: string}
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        copies: {type: integer, default: 1, minimum: 0, maximum: 20}
+        size: {type: string, enum: [small, medium, large], default: small}
+        owner: {type: string, default: nobody}
+        # false until a first release was healthy for ten minutes
+        open: {type: boolean, default: false}
+        callers: {type: array, items: {type: string}, default: []}
+        places: {type: array, items: {type: string}, default: []}
+  preRenderValidations:
+    - rule: ${size(workload.endpoints) > 0}
+      message: an api or a web needs one endpoint
+  resources:
+    - id: account
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        automountServiceAccountToken: false
+    - id: deployment
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          namespace: ${metadata.namespace}
+          labels: '${riti_merge(metadata.labels, {"pavedroads.dev/owner": environmentConfigs.owner})}'
+        spec:
+          replicas: ${environmentConfigs.copies}
+          revisionHistoryLimit: 2
+          progressDeadlineSeconds: 300
+          strategy:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 1
+              maxUnavailable: 0
+          selector:
+            matchLabels: ${metadata.podSelectors}
+          template:
+            metadata:
+              labels: |
+                ${riti_merge(metadata.podSelectors, {
+                  "app.kubernetes.io/name": metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName,
+                  "pavedroads.dev/app": parameters.app,
+                  "pavedroads.dev/component": parameters.name
+                })}
+            spec:
+              serviceAccountName: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+              automountServiceAccountToken: false
+              enableServiceLinks: false
+              terminationGracePeriodSeconds: 45
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 65532
+                runAsGroup: 65532
+                fsGroup: 65532
+                seccompProfile:
+                  type: RuntimeDefault
+              # Names with a dot are asked for as they stand, so a closed name is asked for once and not five times.
+              dnsConfig:
+                options:
+                  - name: ndots
+                    value: "1"
+              topologySpreadConstraints:
+                - maxSkew: 1
+                  topologyKey: kubernetes.io/hostname
+                  whenUnsatisfiable: ScheduleAnyway
+                  labelSelector:
+                    matchLabels: ${metadata.podSelectors}
+              containers:
+                - name: main
+                  image: ${workload.container.image}
+                  args: |
+                    ${has(workload.container.args) ? workload.container.args : riti_omit()}
+                  ports: |
+                    ${workload.toServicePorts().map(p, {"name": p.name, "containerPort": p.targetPort, "protocol": p.protocol})}
+                  envFrom: ${configurations.toContainerEnvFrom()}
+                  env: |
+                    ${parameters.uses.map(u, {"name": u.env, "valueFrom": {"secretKeyRef": {"name": u.secret, "key": "url"}}})}
+                  startupProbe:
+                    httpGet:
+                      path: ${parameters.health}
+                      port: http
+                    periodSeconds: 2
+                    timeoutSeconds: 2
+                    failureThreshold: 90
+                  readinessProbe:
+                    httpGet:
+                      path: ${parameters.health}
+                      port: http
+                    periodSeconds: 5
+                    timeoutSeconds: 2
+                    failureThreshold: 3
+                  livenessProbe:
+                    httpGet:
+                      path: ${parameters.health}
+                      port: http
+                    periodSeconds: 20
+                    timeoutSeconds: 5
+                    failureThreshold: 3
+                  # Calls under way end before the program does.
+                  lifecycle:
+                    preStop:
+                      sleep:
+                        seconds: 10
+                  resources:
+                    requests:
+                      cpu: '${{"small": "50m", "medium": "250m", "large": "1"}[environmentConfigs.size]}'
+                      memory: '${{"small": "64Mi", "medium": "512Mi", "large": "1Gi"}[environmentConfigs.size]}'
+                    limits:
+                      memory: '${{"small": "384Mi", "medium": "1Gi", "large": "2Gi"}[environmentConfigs.size]}'
+                  securityContext:
+                    allowPrivilegeEscalation: false
+                    readOnlyRootFilesystem: true
+                    capabilities:
+                      drop: [ALL]
+                  volumeMounts:
+                    - name: tmp
+                      mountPath: /tmp
+              volumes:
+                - name: tmp
+                  emptyDir:
+                    sizeLimit: 256Mi
+    # Callers use the name of the main line. The name of the second one is for our own test calls.
+    - id: service
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          type: ClusterIP
+          selector: ${metadata.podSelectors}
+          ports: ${workload.toServicePorts()}
+    - id: settings
+      forEach: ${configurations.toConfigEnvsByContainer()}
+      var: item
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ${item.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        data: |
+          ${item.envs.transformMapEntry(index, env, {env.name: env.value})}
+    - id: secrets
+      forEach: ${configurations.toSecretEnvsByContainer()}
+      var: item
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${item.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshInterval: 1m
+          secretStoreRef:
+            name: ${dataplane.secretStore}
+            kind: ClusterSecretStore
+          target:
+            name: ${item.resourceName}
+            creationPolicy: Owner
+          data: |
+            ${item.envs.map(secret, {
+              "secretKey": secret.name,
+              "remoteRef": {
+                "key": secret.remoteRef.key,
+                ?"property": secret.remoteRef.?property
+              }
+            })}
+    # Closed both ways. A line in an app file opens one way.
+    - id: wall
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumNetworkPolicy
+        metadata:
+          name: '${metadata.releaseLineName == "" ? metadata.componentName : metadata.releaseLineName}'
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          endpointSelector:
+            matchLabels: ${metadata.podSelectors}
+          ingress: |
+            ${[{}] + (environmentConfigs.open ? environmentConfigs.callers : []).map(c, {
+              "fromEndpoints": [{
+                "matchLabels": {"k8s:pavedroads.dev/app": c},
+                "matchExpressions": [
+                  {"key": "k8s:openriti.dev/environment", "operator": "In", "values": environmentConfigs.places},
+                  {"key": "k8s:io.kubernetes.pod.namespace", "operator": "Exists"}
+                ]
+              }],
+              "toPorts": [{
+                "ports": [{"port": string(workload.endpoints["http"].targetPort), "protocol": "TCP"}],
+                "rules": {"http": [{}]}
+              }]
+            })}
+          # OpenRiti opens every declared port to the whole cell. This closes it again, also inside the app.
+          ingressDeny:
+            - fromEndpoints:
+                - matchExpressions:
+                    - key: k8s:io.kubernetes.pod.namespace
+                      operator: In
+                      values:
+                        - ${metadata.namespace}
+                    - key: k8s:pavedroads.dev/app
+                      operator: NotIn
+                      values: |
+                        ${["Nobody"] + (environmentConfigs.open ? environmentConfigs.callers : [])}
+          egress: |
+            ${[{}] + (size(parameters.reach) > 0 ? [{
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": "kube-system",
+                "k8s:k8s-app": "kube-dns"
+              }}],
+              "toPorts": [{
+                "ports": [{"port": "53", "protocol": "UDP"}, {"port": "53", "protocol": "TCP"}],
+                "rules": {"dns": parameters.reach.map(r, {"matchName": r.host})}
+              }]
+            }] : []) + parameters.reach.map(r, {
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": r.cell,
+                "k8s:" + r.label: r.value
+              }}],
+              "toPorts": [{"ports": [{"port": string(r.port), "protocol": "TCP"}]}]
+            })}

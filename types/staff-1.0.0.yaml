@@ -1,0 +1,55 @@
+# The door for our own staff, at the private gateway. Something there has to ask for the sign-in before the app sees a call.
+# It finds the routes by the label pavedroads.dev/open-to: staff, or one team.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterEndpointType
+metadata:
+  name: paved-staff
+  annotations:
+    openriti.dev/description: Shares calls from our own staff between two versions
+    pavedroads.dev/version: 1.0.0
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [host, who]
+      properties:
+        # The first part of the address: payments gives payments.<host of the gateway>
+        host: {type: string}
+        # staff, or one team: team-settlement
+        who: {type: string}
+  validations:
+    - rule: ${backends.all(b, b.protocol == "HTTP")}
+      message: this door only knows HTTP
+    - rule: ${backends.all(b, b.serviceName != "")}
+      message: a version behind this door has no Service
+    - rule: ${gateway.?ingress.?internal.?http.hasValue()}
+      message: this environment has no gateway for staff
+  urls:
+    internal:
+      scheme: http
+      host: ${parameters.host}.${gateway.ingress.internal.http.host}
+      port: ${gateway.ingress.internal.http.port}
+      path: /
+  resources:
+    - id: route
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          name: ${metadata.endpointName}
+          namespace: ${metadata.namespace}
+          labels: '${riti_merge(metadata.labels, {"pavedroads.dev/open-to": parameters.who})}'
+        spec:
+          parentRefs:
+            - name: ${gateway.ingress.internal.name}
+              namespace: ${gateway.ingress.internal.namespace}
+              sectionName: ${gateway.ingress.internal.http.listenerName}
+          hostnames:
+            - ${parameters.host}.${gateway.ingress.internal.http.host}
+          rules:
+            - matches:
+                - path: {type: PathPrefix, value: /}
+              timeouts:
+                request: 15s
+              backendRefs: |
+                ${backends.filter(b, b.weight > 0).map(b, {"name": b.serviceName, "port": b.port, "weight": b.weight})}

@@ -1,0 +1,52 @@
+# The door for the signed reply of one partner, at the public gateway: one path, POST only.
+# The app checks the signature. Everything else at this address stays unanswered.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterEndpointType
+metadata:
+  name: paved-partner-callback
+  annotations:
+    openriti.dev/description: One path for the signed reply of a partner
+    pavedroads.dev/version: 1.0.0
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [host, partner]
+      properties:
+        host: {type: string}
+        partner: {type: string}
+  validations:
+    - rule: ${backends.all(b, b.protocol == "HTTP" && b.serviceName != "")}
+      message: this door only knows HTTP, and needs a Service
+    - rule: ${gateway.?ingress.?external.?http.hasValue()}
+      message: this environment has no public gateway
+  urls:
+    external:
+      scheme: http
+      host: ${parameters.host}.${gateway.ingress.external.http.host}
+      port: ${gateway.ingress.external.http.port}
+      path: /callbacks/${parameters.partner}
+  resources:
+    - id: route
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          name: ${metadata.endpointName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          parentRefs:
+            - name: ${gateway.ingress.external.name}
+              namespace: ${gateway.ingress.external.namespace}
+              sectionName: ${gateway.ingress.external.http.listenerName}
+          hostnames:
+            - ${parameters.host}.${gateway.ingress.external.http.host}
+          rules:
+            - matches:
+                - path: {type: PathPrefix, value: "/callbacks/${parameters.partner}"}
+                  method: POST
+              timeouts:
+                request: 15s
+              backendRefs: |
+                ${backends.filter(b, b.weight > 0).map(b, {"name": b.serviceName, "port": b.port, "weight": b.weight})}
