@@ -8,6 +8,9 @@ export const start = async () => {
     'GET /slow': { action: 'anybody', answer: async () => { await wait(800); return { body: 'done' } } },
     'POST /form': { action: 'ask', answer: ({ body, caller }) => ({ status: 303, body: { amount: body.amount, caller }, headers: { location: '/there' } }) },
     'GET /balances/:business': { action: 'read', answer: ({ path, query, caller }) => ({ body: { business: path.business, day: query.get('day'), caller } }) },
+    'GET /hello/:name': { action: 'anybody', answer: ({ path }) => ({ body: path.name }) },
+    'GET /far': { action: 'anybody', answer: () => ({ status: 303, headers: { location: '/people/Łukasz' } }) },
+    'POST /holds/:id/release': { action: 'ask', answer: call => answerOnce(call, async () => ({ status: 201, body: call.path.id })) },
     'GET /broken': { action: 'ask', answer: () => { throw new Error('an invented name') } },
     'POST /refunds': { action: 'ask', answer: call => answerOnce(call, async query => {
       await sendLater(query, 'asked', call.body.id, { id: call.body.id })

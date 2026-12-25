@@ -38,7 +38,7 @@ Let the job take away what is old. It takes ten minutes, and you see every part 
        @Test
        @DisplayName("Yuki looks for last year")
        void yukiLooksForLastYear() throws Exception {
-           Database.query("insert into days (day) values ('2024-01-01')");
+           Database.query("insert into days (component, day) values ('starter-type', '2024-01-01')");
            Job.workOf(LocalDate.parse("2026-12-26"));
            assertTrue(Database.query("select day from days where day = '2024-01-01'").isEmpty());
        }

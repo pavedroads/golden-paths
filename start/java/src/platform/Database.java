@@ -73,10 +73,13 @@ public final class Database {
         }
     }
 
-    /** Does the work behind a key once, also when it is asked twice. The note that it is done stands or falls together with the work. */
+    /**
+     * Does the work behind a key once, also when it is asked twice. The note that it is done stands or falls together with the work.
+     * Each component has notes of its own: two workers that get the same message each do their part.
+     */
     public static boolean once(String key, Job work) throws Exception {
         return together(query -> {
-            boolean first = !query.run("insert into done (key) values (?) on conflict do nothing returning key", key).isEmpty();
+            boolean first = !query.run("insert into done (key) values (?) on conflict do nothing returning key", App.component + " " + key).isEmpty();
             if (first) work.with(query);
             return first;
         });

@@ -55,7 +55,7 @@ Say on the first page when you are open. It takes ten minutes, and you see every
 | Customers may open it | `openTo: [public]` in `app.yaml` |
 | Only our own people | `openTo: [staff]`, or one team: `openTo: [team/settlement]`. They sign in before your page sees them |
 | Ask another app | `calls: [payments]` in `app.yaml`, then `call('payments', 'GET /holds/r-17')` |
-| Take a form | A route `POST /...`. `body` holds the fields. Answer with `status: 303` and a `location` |
+| Take a form | A route `POST /...`. `body` holds the fields. Answer with `status: 303` and a `location`. A name in it goes through `encodeURIComponent`: `/people/${encodeURIComponent(name)}` |
 | Keep something | `pave app add db --type database`, a file in [tables/](tables/), then `query(...)` |
 
 How to run it: [docs/run.md](docs/run.md). When it fails: [docs/when-it-fails.md](docs/when-it-fails.md). What speaks with the platform: [src/platform/](src/platform/).

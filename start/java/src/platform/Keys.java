@@ -1,5 +1,6 @@
 package platform;
 
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
@@ -13,12 +14,14 @@ public final class Keys {
 
     /**
      * new Route("ask", call -> Keys.answerOnce(call, query -> { …; return Answer.of(201, Map.of("refund", id)); }))
-     * The same key with the same body gets the same answer again, as 200. Work, key and answer stand in one transaction.
+     * The same key with the same call gets the same answer again, as 200. Work, key and answer stand in one transaction.
      */
     public static Answer answerOnce(Call call, Database.Work<Answer> work) throws Exception {
         String given = call.headers().getFirst("Idempotency-Key");
         if (given == null || given.isEmpty() || given.length() > 200) throw new Refused(400, "Please send a key of your own for this piece of work, in the header Idempotency-Key, with at most 200 letters. Then you can ask again, and nothing happens twice.");
-        String key = call.caller() + " " + given, digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(call.raw()));
+        var seal = MessageDigest.getInstance("SHA-256");
+        seal.update((call.what() + "\n").getBytes(StandardCharsets.UTF_8));
+        String key = call.caller() + " " + given, digest = HexFormat.of().formatHex(seal.digest(call.raw()));
         return Database.together(query -> {
             if (query.run("insert into answers (key, digest) values (?, ?) on conflict do nothing returning key", key, digest).isEmpty()) {
                 Map<String, Object> before = query.run("select digest, body::text as body from answers where key = ?", key).getFirst();

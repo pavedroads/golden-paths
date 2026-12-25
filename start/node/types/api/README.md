@@ -54,6 +54,7 @@ Let the app greet somebody. It takes ten minutes, and you see every part once.
 | You want | Do this |
 |---|---|
 | Another app may call you | Give the route an action, such as `read`, and write `openTo: {merchant-app: [read]}` in `app.yaml` |
+| Agents from outside may call you | A component of its own with `openTo: {agents: [read]}`, and `serve(routes, { ...FRONT, agentOf: key => ... })`. The function looks at the key and gives back whose it is. Without it the app does not start |
 | Call another app | `calls: [payments]` in `app.yaml`, then `call('payments', 'GET /holds/r-17')` |
 | Keep something | `pave app add db --type database`, a file in [tables/](tables/), then `query(...)` |
 | A call that comes twice does its work once | `answer: call => answerOnce(call, async query => { ... })` |

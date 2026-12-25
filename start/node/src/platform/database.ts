@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import pg from 'pg'
+import { component } from './app.ts'
 import { print, printError } from './lines.ts'
 import { beforeStop } from './stop.ts'
 import { trace } from './traces.ts'
@@ -67,9 +68,12 @@ export async function makeTables(folder = `${import.meta.dirname}/../../tables`)
   })
 }
 
-/** Does the work behind a key once, also when it is asked twice. The note that it is done stands or falls together with the work. */
+/**
+ * Does the work behind a key once, also when it is asked twice. The note that it is done stands or falls together with the work.
+ * Each component has notes of its own: two workers that get the same message each do their part.
+ */
 export const once = (key: string, work: (query: Query) => Promise<void>): Promise<boolean> => together(async query => {
-  const first = await query('insert into done (key) values ($1) on conflict do nothing returning key', [key])
+  const first = await query('insert into done (key) values ($1) on conflict do nothing returning key', [`${component} ${key}`])
   if (first.length > 0) await work(query)
   return first.length > 0
 })

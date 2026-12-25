@@ -14,6 +14,7 @@ public final class App {
     public static final Path HOME = home();
     private static final JsonNode FILE = new YAMLMapper().readTree(HOME.resolve("app.yaml").toFile());
     public static final String NAME = FILE.path("name").asString();
+    public static final String OWNER = FILE.path("owner").asString();
     public static final String PURPOSE = FILE.path("purpose").asString();
     /** The one that runs in this program. Main sets it. */
     public static String component = "none";

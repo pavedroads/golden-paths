@@ -20,17 +20,18 @@ const record = (...steps: [number, string][]) => {
 const healthy = { name: 'practice-2027-01', runs: { places: [{ environment: 'development', healthy: true }] } }
 
 /** Walks a path with a `pave` that gives these answers, by the first two words of the command. A number ends it with that exit code. */
-function walk(path: string, app: string, answers: Record<string, object | number>, ...more: string[]) {
+function walk(path: string, app: string, answers: Record<string, object | number | string>, ...more: string[]) {
   const pave = join(folder, `pave-${path}`), log = join(folder, `${path}.log`)
   writeFileSync(log, '')
   writeFileSync(pave, `#!/usr/bin/env node
 const { appendFileSync } = require('node:fs'), words = process.argv.slice(2), answer = ${JSON.stringify(answers)}[words.slice(0, 2).join(' ')]
 appendFileSync(${JSON.stringify(log)}, words.join(' ') + '\\n')
 if (typeof answer === 'number') { console.error(JSON.stringify({ message: 'GitHub gives no answer.' }, null, 2)); process.exit(answer) }
-console.log(JSON.stringify(answer))
+if (answer === 'never') setTimeout(() => {}, 60_000)
+else console.log(typeof answer === 'string' ? answer : JSON.stringify(answer))
 `)
   chmodSync(pave, 0o755)
-  const ran = spawnSync(process.execPath, ['paths/walk.ts', path, app, ...more], { env: { ...process.env, PAVE: pave }, encoding: 'utf8' })
+  const ran = spawnSync(process.execPath, ['paths/walk.ts', path, app, ...more], { env: { ...process.env, PAVE: pave, PAVE_SECONDS: '2' }, encoding: 'utf8' })
   return { exit: ran.status, said: ran.stderr, result: ran.stdout ? JSON.parse(ran.stdout) : undefined, typed: readFileSync(log, 'utf8').trim().split('\n') }
 }
 
@@ -85,4 +86,15 @@ test('a plan is no run, and nobody practises on an app that people need', () => 
   const real = walk('ship-a-change', 'refunds', {})
   assert.deepEqual([real.exit, real.typed], [1, ['']], 'pave was never asked')
   assert.match(real.said, /refunds is no practice app/)
+})
+
+test('whatever pave says, the night gets a line with a reason', () => {
+  const cases: [object | string, RegExp][] = [['never', /gave no answer within 0 min 2 s/], ['<html>', /not JSON/], ['', /not JSON/], ['null', /without a record/], [{ record: 'R-1' }, /without a record/], [{ ...record([0, 'asked']), entries: [] }, /without a record/]]
+  for (const [answer, why] of cases) {
+    const { exit, result } = walk('start-an-app', 'practice-2027-01', { 'app create': answer })
+    assert.deepEqual([exit, result.kept], [1, false])
+    assert.match(result.why, why)
+  }
+  const { exit, result } = walk('start-an-app', 'practice-2027-01', { 'app create': record([0, 'asked'], [8, 'done']), 'app status': 'null' })
+  assert.deepEqual([exit, result.kept], [1, false], 'and also when the look at the result finds nonsense')
 })

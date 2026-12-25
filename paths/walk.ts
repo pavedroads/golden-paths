@@ -36,11 +36,18 @@ const between = (from: string, to: string) => Math.round((Date.parse(to) - Date.
 /** With --json the command says a no as JSON too. */
 const messageOf = (text: string): string | undefined => { try { return JSON.parse(text).message } catch { return undefined } }
 
-const pave: Pave = (...words) => {
-  const ran = spawnSync(process.env.PAVE ?? 'pave', [...words, '--json'], { encoding: 'utf8' })
+const paveWithin = (seconds: number): Pave => (...words) => {
+  const ran = spawnSync(process.env.PAVE ?? 'pave', [...words, '--json'], { encoding: 'utf8', timeout: seconds * 1000 })
+  if ((ran.error as NodeJS.ErrnoException)?.code === 'ETIMEDOUT') throw new Failed(9, `pave ${words.slice(0, 2).join(' ')} gave no answer within ${minutes(seconds)}`)
   if (ran.error) throw new Failed(9, `pave did not start: ${ran.error.message}`)
   if (ran.status !== 0) throw new Failed(ran.status ?? 9, `pave ${words.slice(0, 2).join(' ')} ended with ${ran.status}: ${messageOf(ran.stdout) ?? messageOf(ran.stderr) ?? ran.stderr.trim()}`)
-  return JSON.parse(ran.stdout)
+  try { return JSON.parse(ran.stdout) } catch { throw new Failed(9, `pave ${words.slice(0, 2).join(' ')} answered with something that is not JSON`) }
+}
+
+/** A walk without a record of what happened proves nothing. */
+function recordOf(answer: any): RunRecord {
+  if (!answer?.asked?.at || !answer.entries?.length) throw new Failed(9, 'pave answered without a record of what it did')
+  return answer
 }
 
 export async function walk(name: string, app: string, plan = false): Promise<Result> {
@@ -49,22 +56,24 @@ export async function walk(name: string, app: string, plan = false): Promise<Res
   const path = parse(readFileSync(join(import.meta.dirname, `${name}.yaml`), 'utf8'))
   const { walk } = await import(`../${path.test}/walk.ts`) as { walk: Walk }
   const result: Result = { path: name, version: path.version, app, began: new Date().toISOString(), within: secondsOf(path.wePromise.within) }
+  const pave = paveWithin(Number(process.env.PAVE_SECONDS ?? result.within + 600))          // the promise and ten minutes more
   try {
     if (plan) return pave(...walk.ask(app), '--plan'), { ...result, plan: true }
-    const record: RunRecord = pave(...walk.ask(app), '--wait'), end = record.entries.at(-1)!.at
+    const record = recordOf(pave(...walk.ask(app), '--wait')), end = record.entries.at(-1)!.at
+    if (walk.from === 'agreed' && !record.agreed?.length) throw new Failed(9, 'pave says that it is done, and nobody said yes')
     const from = walk.from === 'asked' ? record.asked.at : record.agreed!.at(-1)!.at
     const steps = record.entries.slice(1).map((entry, i) => ({ what: entry.data?.says ?? entry.what, seconds: between(record.entries[i].at, entry.at) }))
     Object.assign(result, { record: record.record, took: between(from, end), steps, slowest: steps.toSorted((a, b) => b.seconds - a.seconds)[0]?.what })
     if (!walk.look(pave, app)) throw new Failed(9, 'Pave says that it is done, but the result is not there')
     if (walk.undo) {
-      const undone: RunRecord = pave(...walk.undo.ask(app), '--wait')
+      const undone = recordOf(pave(...walk.undo.ask(app), '--wait'))
       result.undoTook = between(undone.asked.at, undone.entries.at(-1)!.at)
     }
     const late = result.took! > result.within, lateBack = walk.undo?.within && result.undoTook! > secondsOf(walk.undo.within)
     return { ...result, kept: !late && !lateBack, ...late ? { why: `took ${minutes(result.took!)}, the promise is ${path.wePromise.within}. Slowest: ${result.slowest}` } : lateBack ? { why: `the way back took ${minutes(result.undoTook!)}, the promise is ${walk.undo!.within}` } : {} }
   } catch (error) {
-    if (!(error instanceof Failed)) throw error
-    return { ...result, kept: false, why: error.message }
+    // Whatever happens, the night gets its line. An answer that we did not expect is a broken path too.
+    return { ...result, kept: false, why: error instanceof Failed ? error.message : `the walk itself broke: ${(error as Error).message}` }
   }
 }
 const minutes = (seconds: number) => `${Math.floor(seconds / 60)} min ${seconds % 60} s`

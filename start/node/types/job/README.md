@@ -37,7 +37,7 @@ Let the job take away what is old. It takes ten minutes, and you see every part 
 
    ```ts
    test('Yuki looks for last year', async () => {
-     await query("insert into days (day) values ('2024-01-01')")
+     await query("insert into days (component, day) values ('starter-type', '2024-01-01')")
      await workOf('2026-12-26')
      assert.deepEqual(await query("select day from days where day = '2024-01-01'"), [])
    })

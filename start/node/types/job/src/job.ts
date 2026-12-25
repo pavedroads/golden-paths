@@ -4,8 +4,8 @@ import { run } from './platform/job.ts'
 import { print } from './platform/lines.ts'
 
 /** A second run on the same day changes nothing, whoever starts it. The platform tries exactly this in staging. */
-export const workOf = (day: string) => once(`starter-type ${day}`, async query => {
-  await query('insert into days (day) values ($1)', [day])
+export const workOf = (day: string) => once(day, async query => {
+  await query('insert into days (component, day) values ($1, $2)', ['starter-type', day])
 })
 
 export const start = () => run(async () => {

@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline'
 import { after } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { jetstreamManager } from '@nats-io/jetstream'
-import { connect, type NatsConnection } from '@nats-io/transport-node'
+import { connect } from '@nats-io/transport-node'
 import type { Answers } from '../start/make.js'
 
 const folder = mkdtempSync(join(tmpdir(), 'golden-paths-'))
@@ -94,16 +94,17 @@ export async function postgres(): Promise<string> {
   return `postgresql://app:none@${address}/postgres`
 }
 
-/** A topic with one place for a worker, and for each user only what our type allows it. */
-export async function topic(name: string, sender: string, worker: string): Promise<{ sender: string; worker: string; setup: NatsConnection }> {
+/** A topic with one place for each worker, and for each user only what our type allows it. Without another word it is the newest type. */
+export async function topic(name: string, sender: string, workers: string[], type = 'topic-1.3.0') {
   const may = (user: string, more: string[] = []) => ({ user, password: 'none', permissions: { publish: { allow: [name, '$JS.API.INFO', `$JS.API.STREAM.INFO.${name}`, ...more] }, subscribe: { allow: ['_INBOX.>'] } } })
-  const users = [{ user: 'setup', password: 'none' }, may(sender), may(worker, [`$JS.API.CONSUMER.INFO.${name}.${worker}`, `$JS.API.CONSUMER.MSG.NEXT.${name}.${worker}`, `$JS.ACK.${name}.${worker}.>`, `$JS.ACK.*.*.${name}.${worker}.>`])]
-  const address = await server(imageOf('topic-1.2.0', /image: (\S+\/nats[:@]\S+)/), 4222, {}, ['--config', '/files/nats.conf'], { 'nats.conf': JSON.stringify({ listen: '0.0.0.0:4222', jetstream: { store_dir: '/tmp/data' }, authorization: { users } }) })
+  const users = [{ user: 'setup', password: 'none' }, may(sender), ...workers.map(worker => may(worker, [`$JS.API.CONSUMER.INFO.${name}.${worker}`, `$JS.API.CONSUMER.MSG.NEXT.${name}.${worker}`, `$JS.ACK.${name}.${worker}.>`, `$JS.ACK.*.*.${name}.${worker}.>`]))]
+  const address = await server(imageOf(type, /image: (\S+\/nats[:@]\S+)/), 4222, {}, ['--config', '/files/nats.conf'], { 'nats.conf': JSON.stringify({ listen: '0.0.0.0:4222', jetstream: { store_dir: '/tmp/data' }, authorization: { users } }) })
   const setup = await connect({ servers: address, user: 'setup', pass: 'none', waitOnFirstConnect: true })
   atEnd(() => setup.close())
   const manager = await jetstreamManager(setup)
   await manager.streams.add({ name, subjects: [name], duplicate_window: 120e9 })
-  await manager.streams.add({ name: 'put-aside', subjects: [`$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.${name}.*`] })
-  await manager.consumers.add(name, { durable_name: worker, ack_policy: 'explicit', deliver_policy: 'new', ack_wait: 30e9, max_deliver: 5 })
-  return { sender: `nats://${sender}:none@${address}`, worker: `nats://${worker}:none@${address}`, setup }
+  await manager.streams.add({ name: 'put-aside', subjects: ['MAX_DELIVERIES', ...type === 'topic-1.2.0' ? [] : ['MSG_TERMINATED']].map(end => `$JS.EVENT.ADVISORY.CONSUMER.${end}.${name}.*`) })
+  const max_deliver = Number(/max_deliver\\":(\d+)/.exec(readFileSync(`types/${type}.yaml`, 'utf8'))![1])
+  for (const worker of workers) await manager.consumers.add(name, { durable_name: worker, ack_policy: 'explicit', deliver_policy: 'new', ack_wait: 30e9, max_deliver })
+  return { of: (user: string) => `nats://${user}:none@${address}`, putAside: async () => (await manager.streams.info('put-aside')).state.messages }
 }

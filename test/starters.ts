@@ -19,6 +19,20 @@ const testOf = { node: (type: string) => `tests/${type}.test.ts`, java: (type: s
 const codeOf = { node: (type: string) => `src/${type}.ts`, java: (type: string) => `src/app/${type[0].toUpperCase()}${type.slice(1)}.java` }
 
 export function playStarters(language: Language): void {
+  test(`${language}: the page for 3 am explains the lines that the code prints, and no others`, () => {
+    const files = make(answers('worker', { language })), page = files.get('docs/when-it-fails.md')!
+    const code = [...files].filter(([path]) => path.startsWith('src/') && /\.(ts|java)$/.test(path)).map(([, text]) => text).join('\n')
+    const explained = [...page.matchAll(/^ *\| (`.*?) \|/gm)].flatMap(([, first]) => first.split(', with')[0].split('`').filter((_, i) => i % 2 === 1))
+    assert.ok(explained.length > 8)
+    for (const line of explained) assert.match(code, new RegExp(`['"]${line}['"]`), `nothing prints "${line}"`)
+    // Every line of src/platform/ that says that something is wrong.
+    const platform = [...files].filter(([path]) => path.startsWith('src/platform/')).map(([, text]) => text).join('\n')
+    const wrong = [...platform.matchAll(/print(Error)?\(([^,]+),(.*)/g)].filter(([, isError, , rest]) => isError || rest.includes('warning'))
+      .flatMap(([, , event]) => [...event.matchAll(/['"]([^'"]+)['"]/g)].map(found => found[1]))
+    assert.ok(wrong.length > 8)
+    for (const line of wrong) assert.ok(explained.includes(line), `the page says nothing about "${line}"`)
+  })
+
   const types = readdirSync(`start/${language}/types`) as Type[]
   const skip = language === 'java' && noJava
 
@@ -57,7 +71,7 @@ export function playStarters(language: Language): void {
     assert.deepEqual([more.component.type, more.component.uses, Object.keys(more.resources)], ['job', ['db'], ['db']])
     for (const text of more.files.values()) assert.doesNotMatch(text, /starter-|\bJob(Test)?\b/)
     // Both stand in one repository and one image, and all their tests pass together.
-    assert.match(await build(write(new Map([...files, ...more.files])), language), language === 'node' ? /^✔ Started twice/m : /Tests run: 9, Failures: 0, Errors: 0/)
+    assert.match(await build(write(new Map([...files, ...more.files])), language), language === 'node' ? /^✔ Started twice/m : /Tests run: 11, Failures: 0, Errors: 0/)
   })
 
   // The first thing a new engineer types. It has to work as it stands there.
@@ -84,10 +98,10 @@ const after = (line: RegExp) => (text: string, code: string) => { assert.match(t
 const CHANGE: Record<Language, Record<string, (text: string, code: string) => string>> = {
   node: {
     api: after(/^export const start.*\n/m), web: after(/^ *<p>\${app\.purpose}<\/p>\n/m), job: after(/^.*insert into days.*\n/m),
-    worker: text => text.replace('{ id: string }', '{ id: string; by?: string }').replace("'insert into work (id) values ($1)', [message.id]", "'insert into work (id, asked_by) values ($1, $2)', [message.id, message.by]")
+    worker: text => text.replace('{ id: string }', '{ id: string; by?: string }').replace("(component, id) values ($1, $2)', ['worker', message.id]", "(component, id, asked_by) values ($1, $2, $3)', ['worker', message.id, message.by]")
   },
   java: {
     api: after(/^ *Serve\.serve\(Map\.of\(\n/m), job: after(/^.*insert into days.*\n/m),
-    worker: text => text.replace('"insert into work (id) values (?)", message.path("id").asString()', '"insert into work (id, asked_by) values (?, ?)", message.path("id").asString(), message.path("by").asString(null)')
+    worker: text => text.replace('(component, id) values (?, ?)", "worker", message.path("id").asString()', '(component, id, asked_by) values (?, ?, ?)", "worker", message.path("id").asString(), message.path("by").asString(null)')
   }
 }
