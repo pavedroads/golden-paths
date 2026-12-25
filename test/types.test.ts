@@ -66,3 +66,8 @@ test('no type uses a word that belongs to the language of the rules', () => {
     assert.ok(!JSON.stringify(type.spec[half] ?? {}).includes('"namespace":'), name)
   }
 })
+
+test('a number of the cell file is made whole before we count with it', () => {
+  // OpenRiti hands every number over with a point, and its language does not multiply that with a whole one.
+  for (const { name, text } of files) assert.doesNotMatch(text, /\$\{[^}]*(?<!int\()\b(parameters|environmentConfigs)\.\w+ [*/] /, name)
+})
