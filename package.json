@@ -14,7 +14,7 @@
   "devDependencies": {
     "@nats-io/jetstream": "3.5.0",
     "@nats-io/transport-node": "3.5.0",
-    "@pavedroads/specs": "github:pavedroads/specs#adb9142570b5e2a53877d4a4124983f04d18d877",
+    "@pavedroads/specs": "github:pavedroads/specs#89d2b59fed5ed1fc1d5ba516cdeb9e26518882e7",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
