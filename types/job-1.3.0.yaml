@@ -1,0 +1,208 @@
+# What stands behind the word `job`.
+# The clock starts it in production only. Elsewhere, and by hand, the release controller writes one moment into `once`.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  name: paved-job
+  annotations:
+    openriti.dev/description: A program that starts by the clock and ends
+    pavedroads.dev/version: 1.3.0
+spec:
+  workloadType: cronjob
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [app, name, schedule, within]
+      properties:
+        app: {type: string}
+        name: {type: string}
+        # Five fields of cron. "by hand" becomes the first of January, with the clock off.
+        schedule: {type: string}
+        timeZone: {type: string, default: Europe/London}
+        # Minutes in which it has to end well.
+        within: {type: integer, minimum: 1}
+        reach:
+          type: array
+          default: []
+          items:
+            type: object
+            required: [host, port, cell, label, value]
+            properties:
+              host: {type: string}
+              port: {type: integer}
+              # Not `namespace`: that word belongs to the language of the rules.
+              cell: {type: string}
+              label: {type: string}
+              value: {type: string}
+        uses:
+          type: array
+          default: []
+          items:
+            type: object
+            required: [env, secret]
+            properties:
+              env: {type: string}
+              secret: {type: string}
+  environmentConfigs:
+    openAPIV3Schema:
+      type: object
+      properties:
+        # true in production only
+        clock: {type: boolean, default: false}
+        # One moment, in UTC, as five fields of cron: "35 0 25 12 *". Empty: no run is asked for.
+        once: {type: string, default: ""}
+        size: {type: string, enum: [small, medium, large], default: small}
+        owner: {type: string, default: nobody}
+  resources:
+    - id: account
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: ${metadata.componentName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        automountServiceAccountToken: false
+    - id: cronjob
+      template:
+        apiVersion: batch/v1
+        kind: CronJob
+        metadata:
+          name: ${metadata.componentName}
+          namespace: ${metadata.namespace}
+          labels: '${riti_merge(metadata.labels, {"pavedroads.dev/owner": environmentConfigs.owner})}'
+        spec:
+          schedule: '${environmentConfigs.once != "" ? environmentConfigs.once : parameters.schedule}'
+          timeZone: '${environmentConfigs.once != "" ? "Etc/UTC" : parameters.timeZone}'
+          suspend: '${environmentConfigs.once == "" && !environmentConfigs.clock}'
+          concurrencyPolicy: Forbid
+          # A start that was missed for less than an hour is made up for, an older one is not.
+          startingDeadlineSeconds: 3600
+          successfulJobsHistoryLimit: 3
+          failedJobsHistoryLimit: 3
+          jobTemplate:
+            metadata:
+              labels: ${metadata.podSelectors}
+            spec:
+              # A run that failed is not started again by itself.
+              backoffLimit: 0
+              # A rehearsal ends at its time. In production a late run goes on, and the page says that it is late.
+              activeDeadlineSeconds: '${environmentConfigs.clock ? 21600 : parameters.within * 60}'
+              template:
+                metadata:
+                  labels: |
+                    ${riti_merge(metadata.podSelectors, {
+                      "app.kubernetes.io/name": metadata.componentName,
+                      "pavedroads.dev/app": parameters.app,
+                      "pavedroads.dev/component": parameters.name
+                    })}
+                spec:
+                  restartPolicy: Never
+                  serviceAccountName: ${metadata.componentName}
+                  automountServiceAccountToken: false
+                  enableServiceLinks: false
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 65532
+                    runAsGroup: 65532
+                    fsGroup: 65532
+                    seccompProfile:
+                      type: RuntimeDefault
+                  dnsConfig:
+                    options:
+                      - name: ndots
+                        value: "1"
+                  containers:
+                    - name: main
+                      image: ${workload.container.image}
+                      args: |
+                        ${has(workload.container.args) ? workload.container.args : riti_omit()}
+                      envFrom: ${configurations.toContainerEnvFrom()}
+                      env: |
+                        ${parameters.uses.map(u, {"name": u.env, "valueFrom": {"secretKeyRef": {"name": u.secret, "key": "url"}}})}
+                      resources:
+                        requests:
+                          cpu: '${{"small": "50m", "medium": "250m", "large": "1"}[environmentConfigs.size]}'
+                          memory: '${{"small": "64Mi", "medium": "512Mi", "large": "1Gi"}[environmentConfigs.size]}'
+                        limits:
+                          memory: '${{"small": "384Mi", "medium": "1Gi", "large": "2Gi"}[environmentConfigs.size]}'
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        readOnlyRootFilesystem: true
+                        capabilities:
+                          drop: [ALL]
+                      volumeMounts:
+                        - name: tmp
+                          mountPath: /tmp
+                  volumes:
+                    - name: tmp
+                      emptyDir:
+                        sizeLimit: 256Mi
+    - id: settings
+      forEach: ${configurations.toConfigEnvsByContainer()}
+      var: item
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ${item.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        data: |
+          ${item.envs.transformMapEntry(index, env, {env.name: env.value})}
+    - id: secrets
+      forEach: ${configurations.toSecretEnvsByContainer()}
+      var: item
+      template:
+        apiVersion: external-secrets.io/v1
+        kind: ExternalSecret
+        metadata:
+          name: ${item.resourceName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          refreshInterval: 1m
+          secretStoreRef:
+            name: ${dataplane.secretStore}
+            kind: ClusterSecretStore
+          target:
+            name: ${item.resourceName}
+            creationPolicy: Owner
+          data: |
+            ${item.envs.map(secret, {
+              "secretKey": secret.name,
+              "remoteRef": {
+                "key": secret.remoteRef.key,
+                ?"property": secret.remoteRef.?property
+              }
+            })}
+    - id: wall
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumNetworkPolicy
+        metadata:
+          name: ${metadata.componentName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          endpointSelector:
+            matchLabels: ${metadata.podSelectors}
+          ingress:
+            - {}
+          egress: |
+            ${[{}] + (size(parameters.reach) > 0 ? [{
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": "kube-system",
+                "k8s:k8s-app": "kube-dns"
+              }}],
+              "toPorts": [{
+                "ports": [{"port": "53", "protocol": "UDP"}, {"port": "53", "protocol": "TCP"}],
+                "rules": {"dns": parameters.reach.map(r, {"matchName": r.host})}
+              }]
+            }] : []) + parameters.reach.map(r, {
+              "toEndpoints": [{"matchLabels": {
+                "k8s:io.kubernetes.pod.namespace": r.cell,
+                "k8s:" + r.label: r.value
+              }}],
+              "toPorts": [{"ports": [{"port": string(r.port), "protocol": "TCP"}]}]
+            })}

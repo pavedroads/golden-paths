@@ -1,0 +1,52 @@
+# The door for everybody, at the public gateway. kgateway shares the calls by the same weights.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterEndpointType
+metadata:
+  name: paved-public
+  annotations:
+    openriti.dev/description: Shares calls from outside between two versions
+    pavedroads.dev/version: 1.0.0
+spec:
+  parameters:
+    openAPIV3Schema:
+      type: object
+      required: [host]
+      properties:
+        # The first part of the address: payments gives payments.<host of the gateway>
+        host: {type: string}
+  validations:
+    - rule: ${backends.all(b, b.protocol == "HTTP")}
+      message: this door only knows HTTP
+    - rule: ${backends.all(b, b.serviceName != "")}
+      message: a version behind this door has no Service
+    - rule: ${gateway.?ingress.?external.?http.hasValue()}
+      message: this environment has no public gateway
+  urls:
+    external:
+      scheme: http
+      host: ${parameters.host}.${gateway.ingress.external.http.host}
+      port: ${gateway.ingress.external.http.port}
+      path: /
+  resources:
+    - id: route
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          name: ${metadata.endpointName}
+          namespace: ${metadata.namespace}
+          labels: ${metadata.labels}
+        spec:
+          parentRefs:
+            - name: ${gateway.ingress.external.name}
+              namespace: ${gateway.ingress.external.namespace}
+              sectionName: ${gateway.ingress.external.http.listenerName}
+          hostnames:
+            - ${parameters.host}.${gateway.ingress.external.http.host}
+          rules:
+            - matches:
+                - path: {type: PathPrefix, value: /}
+              timeouts:
+                request: 15s
+              backendRefs: |
+                ${backends.filter(b, b.weight > 0).map(b, {"name": b.serviceName, "port": b.port, "weight": b.weight})}

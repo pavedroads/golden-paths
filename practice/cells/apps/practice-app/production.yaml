@@ -1,0 +1,25 @@
+# Only for the first proof, before Pave can write it. Put in the digest of your own image. For the next version change VERSION, or let it fail with FAIL: 4.
+apiVersion: pavedroads.dev/v1
+kind: Cell
+app: practice-app
+environment: production
+version: v1.0.0
+image: sha256:DIGEST
+record: R-1
+owner: platform
+tier: low
+data: internal
+components:
+  api:
+    type: api 3.1.0
+    openTo: {practice-caller: [ask]}
+    settings: {VERSION: v1.0.0}
+    objectives: {within: 1 s}
+    copies: 2
+    size: small
+  job:
+    type: job 1.3.0
+    schedule: by hand
+    settings: {VERSION: v1.0.0}
+    objectives: {within: 5 minutes}
+    size: small

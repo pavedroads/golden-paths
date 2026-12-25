@@ -1,0 +1,19 @@
+# It calls the practice app 60 times a minute. A step of a release waits for 200 calls to the new version, so a quick proof needs more: 1200.
+apiVersion: pavedroads.dev/v1
+kind: Cell
+app: practice-caller
+environment: staging
+version: v1.0.0
+image: sha256:DIGEST
+record: R-1
+owner: platform
+tier: low
+data: internal
+components:
+  api:
+    type: api 3.1.0
+    calls: [practice-app]
+    settings: {CALLS_A_MINUTE: 60}
+    objectives: {within: 30 s}
+    copies: 1
+    size: small
