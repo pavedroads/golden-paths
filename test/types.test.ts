@@ -80,7 +80,7 @@ test('no program is started with a command, a file over it, or a command as its 
 })
 
 test('whatever asks for a name outside asks for it once, as it stands', () => {
-  // Kubernetes puts four endings behind a name first. Our closed names refuse each of them, and Security hears of "many blocked calls".
+  // Kubernetes tries a name with its own three endings first. Our closed names refuse each of them, and Security hears of "many blocked calls".
   const number = (name: string) => name.match(/\d+/g)!.reduce((sum, part) => sum * 1000 + Number(part), 0)
   for (const stem of [...PROGRAMS, 'files']) {
     const newest = files.filter(file => file.name.startsWith(`${stem}-`)).sort((a, b) => number(a.name) - number(b.name)).at(-1)!
