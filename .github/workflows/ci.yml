@@ -1,0 +1,16 @@
+name: ci
+on:
+  pull_request:
+  push: {branches: [main]}
+  repository_dispatch: {types: [release]}      # Pave starts the build after the yes
+  workflow_dispatch:                           # by hand, for a day without Pave
+permissions: {}
+jobs:
+  tool:
+    uses: pavedroads/workflows/.github/workflows/tool.yml@v1.0.0
+    permissions:
+      contents: write        # the draft release
+      packages: write        # the images
+      id-token: write        # the signature
+      attestations: write    # the proof
+      artifact-metadata: write
