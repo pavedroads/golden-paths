@@ -12,7 +12,7 @@ You need Node 26, Docker 26 or newer with Compose, and about 600 MB of free memo
 npm run up
 ```
 
-It fetches the five apps from GitHub, as they stand on `main` ([ledger](https://github.com/pavedroads/app-api-ledger), [payments](https://github.com/pavedroads/app-api-payments), [refunds](https://github.com/pavedroads/app-api-refunds), [payouts](https://github.com/pavedroads/app-api-payouts), [merchant-app](https://github.com/pavedroads/app-web-merchant-app)), builds them, and prints the addresses that are open to the outside. The first time it also fetches the images of the databases, about 2 GB on your disk. After that a start takes less than a minute.
+It fetches the five apps from GitHub, as they stand on `main` ([ledger](https://github.com/pavedroads/product-api-ledger), [payments](https://github.com/pavedroads/product-api-payments), [refunds](https://github.com/pavedroads/product-api-refunds), [payouts](https://github.com/pavedroads/product-api-payouts), [merchant-app](https://github.com/pavedroads/product-web-merchant-app)), builds them, and prints the addresses that are open to the outside. The first time it also fetches the images of the databases, about 2 GB on your disk. After that a start takes less than a minute.
 
 Open the address of merchant-app, sign a café up with a number such as `INV-00001`, open its till, and pay with a pretend card. Then:
 
@@ -29,7 +29,7 @@ Open the address of merchant-app, sign a café up with a number such as `INV-000
 An app that you change just now, or that is not ready on `main` yet: put your copy into a folder, and say where that folder is. What you call the copy does not matter, because its `app.yaml` says which app it is.
 
 ```sh
-git clone --branch <branch> https://github.com/pavedroads/app-api-refunds ~/mine/app-api-refunds
+git clone --branch <branch> https://github.com/pavedroads/product-api-refunds ~/mine/product-api-refunds
 APPS=~/mine npm run up
 ```
 
@@ -42,7 +42,7 @@ The fetched apps lie in `apps/`, which Git ignores. Each start fills it anew, so
 | Setting | What for |
 |---|---|
 | `APPS=<folder>` | Your own copies of the apps, as above |
-| `CLUSTERS=<folder>`, `GUARDRAILS=<folder>` | Your own clones of these two, for the partners |
+| `PLATFORM_CLUSTERS=<folder>`, `SECURITY_GUARDRAILS=<folder>` | Your own clones of these two, for the partners |
 | `COPIES=2` | Two copies of everything that answers or listens, as in production. That takes about 1 GB of memory |
 | `TOGETHER=two` | A second set beside the first. Its containers begin with `together-two`. Say it for `down` too |
 
@@ -51,7 +51,7 @@ The fetched apps lie in `apps/`, which Git ignores. Each start fills it anew, so
 | Real | Played |
 |---|---|
 | The five apps: their code, their images, and a container without rights for each component | **The cluster.** One small program, [cluster/](cluster/), is the public door, gives each component a pass for the apps that it calls, and says who has which address |
-| PostgreSQL, NATS and SeaweedFS, from the same images as in the clusters | **The three partners.** `outward` answers for the card processor, the bank and the identity check. It is the program that does so in the clusters too, fresh from `main` of [clusters](https://github.com/pavedroads/clusters), with the partner files of [guardrails](https://github.com/pavedroads/guardrails). So a word that Security did not allow is refused here too |
+| PostgreSQL, NATS and SeaweedFS, from the same images as in the clusters | **The three partners.** `outward` answers for the card processor, the bank and the identity check. It is the program that does so in the clusters too, fresh from `main` of [platform-clusters](https://github.com/pavedroads/platform-clusters), with the partner files of [security-guardrails](https://github.com/pavedroads/security-guardrails). So a word that Security did not allow is refused here too |
 | The logins: one for each component, and it reaches only what its `app.yaml` names | **The sign-in of our own people.** The door says that Chloe Dubois is there, an invented person |
 | How each app looks at who calls: the pass is signed, good for one app and one hour, and opens only what stands under `openTo` | **The clock.** You run the jobs yourself |
 
@@ -80,4 +80,4 @@ At the end of the day and of the storm, `daily-check` says that the bank has exa
 
 ## How it works
 
-Nothing here says how the apps fit together, or where they lie. The [list of all our repositories](https://github.com/pavedroads/org/blob/main/repositories.yaml) says from which one each app comes. An app keeps its name for good, and its repository can get another one: then the list says both, and either is found. Everything else follows from the five files `app.yaml`, by the same rules as in the clusters: which component gets which address, setting, secret and login, and who may come in by which door. A line that is missing in an `app.yaml` is missing here too. [src/](src/) reads the five files, builds the images, and writes one file for Docker Compose. Which PostgreSQL, NATS and SeaweedFS it takes stands in our newest [types](../../types/).
+Nothing here says how the apps fit together, or where they lie. The [list of all our repositories](https://github.com/pavedroads/org/blob/main/repositories.yaml) says from which one each app comes. Everything else follows from the five files `app.yaml`, by the same rules as in the clusters: which component gets which address, setting, secret and login, and who may come in by which door. A line that is missing in an `app.yaml` is missing here too. [src/](src/) reads the five files, builds the images, and writes one file for Docker Compose. Which PostgreSQL, NATS and SeaweedFS it takes stands in our newest [types](../../types/).

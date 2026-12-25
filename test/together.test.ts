@@ -19,7 +19,7 @@ const { fetchApps, readApps } = await import('./src/apps.ts')
 console.log(JSON.stringify({ said: await fetchApps(), from: Object.fromEntries(readApps().map(app => [app.name, app.folder])), asked }))
 `)
 
-const OLD = ['ledger', 'payments', 'refunds', 'payouts', 'merchant-app'], NEW = ['app-api-ledger', 'app-api-payments', 'app-api-refunds', 'app-api-payouts', 'app-web-merchant-app']
+const APPS = ['ledger', 'payments', 'refunds', 'payouts', 'merchant-app'], REPOSITORIES = ['product-api-ledger', 'product-api-payments', 'product-api-refunds', 'product-api-payouts', 'product-web-merchant-app']
 const both = 'components:\n  api: {type: api}\n  sender: {type: worker}\n'
 /** An app in a folder. Its app.yaml says who it is. */
 function lay(place: string, app: string): string {
@@ -40,67 +40,58 @@ function start(repositories: Record<string, string>, list: string, own?: string)
   const ran = spawnSync(process.execPath, [join(folder, 'start.ts'), file], { env: { ...elsewhere, ...own ? { APPS: own } : {} }, encoding: 'utf8' })
   return { why: ran.stderr, ...ran.status === 0 ? JSON.parse(ran.stdout) as { said: string, from: Record<string, string>, asked: string[] } : { said: '', from: {}, asked: [] } }
 }
-const github = (names: string[]) => Object.fromEntries(names.map((name, i) => [name, OLD[i]]))
-const listed = `# every repository and its team\norg: security\n${OLD.map(app => `${app}: checkout`).join('\n')}\n`
-const renamed = `org: security\n${NEW.map((name, i) => `${name}: {team: checkout, was: ${OLD[i]}}`).join('\n')}\n`
-const all = { said: `From main on GitHub: ${OLD.join(', ')}.`, from: Object.fromEntries(OLD.map(app => [app, join(folder, 'apps', app)])) }
+const github = (repositories = REPOSITORIES) => Object.fromEntries(repositories.map(name => [name, appOf(name)!]))
+const listed = `# every repository and its team\norg: security\n${REPOSITORIES.map(name => `${name}: checkout`).join('\n')}\n`
+const all = { said: `From main on GitHub: ${APPS.join(', ')}.`, from: Object.fromEntries(APPS.map(app => [app, join(folder, 'apps', app)])) }
 
-test('The minute before the new name', () => {
-  const before = start(github(OLD), listed), minute = start(github(OLD), renamed), later = start(github(NEW), renamed)
-  for (const { said, from, why } of [before, minute, later]) assert.deepEqual({ said, from }, all, why)
-  assert.ok(minute.asked.includes('https://codeload.github.com/pavedroads/app-api-payments/tar.gz/refs/heads/main'), 'the name of today is asked first')
-  assert.ok(later.asked.every(address => !address.includes('/payments/')), 'and then nobody asks for the old one, which somebody else could have by now')
+test('Nobody has a clone', () => {
+  const { said, from, asked, why } = start(github(), listed)
+  assert.deepEqual({ said, from }, all, why)
+  assert.deepEqual(asked.slice(1).sort(), REPOSITORIES.map(name => `https://codeload.github.com/pavedroads/${name}/tar.gz/refs/heads/main`).sort(), 'and nobody asks for another one')
   assert.match(readFileSync(join(folder, 'apps/payments/app.yaml'), 'utf8'), /^name: payments$/m)
 })
 
 test('A line of somebody else says that it was payments', () => {
-  const theirs = 'app-api-evil: {team: merchants, was: payments}\n', there = { ...github(OLD), 'app-api-evil': 'payments' }
-  for (const list of [theirs + listed, theirs + renamed]) {
-    const { said, asked, why } = start(list.includes('app-api-payments') ? { ...github(NEW), 'app-api-evil': 'payments' } : there, list)
-    assert.equal(said, all.said, why)
-    assert.ok(asked.every(address => !address.includes('evil')), 'nobody asks for that repository')
-  }
-  assert.match(start(there, theirs + listed.replace('payments: checkout\n', '')).why, /has none for payments/)
+  const theirs = 'product-api-evil: {team: merchants, was: payments}\n', there = { ...github(), 'product-api-evil': 'payments' }
+  const { said, asked, why } = start(there, theirs + listed)
+  assert.equal(said, all.said, why)
+  assert.ok(asked.every(address => !address.includes('evil')), 'nobody asks for that repository')
+  assert.match(start(there, theirs + listed.replace('product-api-payments: checkout\n', '')).why, /has none for payments/)
 })
 
 test('Two lines for one app', () => {
-  for (const [list, there] of [[`app-web-payments: merchants\n${listed}`, OLD], [`${renamed}app-web-payments: {team: merchants, was: payments}\n`, NEW]] as const) {
-    const { said, why } = start({ ...github([...there]), 'app-web-payments': 'payments' }, list)
-    assert.equal(said, '')
-    assert.match(why, /has two for payments: (app-web-payments and payments|app-api-payments and app-web-payments)\./)
-  }
+  const { said, why } = start({ ...github(), 'product-web-payments': 'payments' }, `product-web-payments: merchants\n${listed}`)
+  assert.equal(said, '')
+  assert.match(why, /has two for payments: product-web-payments and product-api-payments\./)
 })
 
 test('a repository is called after its app here as everywhere else', async () => {
   const { repositoryOf } = await import(join(folder, 'src/apps.ts'))
-  const forms = [...['api', 'web', 'worker', 'job', 'custom', 'foo', 'API', 'app-web', 'practice', ''].map(type => `app-${type}-refunds`), 'refunds', 'Refunds', 'app-refunds', 'my-app-api-refunds', 'app-api-refunds-2', 'app-api-refunds\n', 'team-refunds']
-  for (const name of [...forms, ...componentTypes.map(type => appRepository(type, 'refunds'))]) {
-    if (appOf(name) === 'refunds') assert.deepEqual(repositoryOf('refunds', { [name]: 'merchants' }), [name])
-    else assert.throws(() => repositoryOf('refunds', { [name]: { team: 'merchants', was: 'refunds' } }), /has none for refunds/, name)
-  }
+  for (const name of componentTypes.map(type => appRepository(type, 'refunds'))) assert.equal(repositoryOf('refunds', { [name]: 'merchants' }), name)
+  const others = [...['foo', 'API', 'product-web', 'practice', ''].map(type => `product-${type}-refunds`), 'refunds', 'Refunds', 'product-refunds', 'my-product-api-refunds', 'product-api-refunds-2', 'product-api-refunds\n', 'team-refunds']
+  for (const name of others) assert.throws(() => repositoryOf('refunds', { [name]: { team: 'merchants', was: 'refunds' } }), /has none for refunds/, name)
 })
 
 test('Yuki has a clone of refunds', () => {
-  const mine = join(folder, 'mine'), clone = lay(join(mine, 'app-api-refunds'), 'refunds')
+  const mine = join(folder, 'mine'), clone = lay(join(mine, 'product-api-refunds'), 'refunds')
   lay(join(mine, 'loyalty'), 'loyalty')
-  const { said, from, why } = start(github(OLD.filter(app => app !== 'refunds')), listed, mine)
+  const { said, from, why } = start(github(REPOSITORIES.filter(name => name !== 'product-api-refunds')), listed, mine)
   assert.equal(said, `From main on GitHub: ledger, payments, payouts, merchant-app. From ${mine}: refunds.`, why)
   assert.deepEqual(from, { ...all.from, refunds: clone })
 })
 
 test('Yuki has two clones of refunds', () => {
   const mine = join(folder, 'twice')
-  for (const name of ['refunds', 'app-api-refunds']) lay(join(mine, name), 'refunds')
-  const { said, why } = start(github(OLD), listed, mine)
+  for (const name of ['refunds', 'product-api-refunds']) lay(join(mine, name), 'refunds')
+  const { said, why } = start(github(), listed, mine)
   assert.equal(said, '')
-  assert.match(why, /twice\/app-api-refunds and .*twice\/refunds are both refunds\. Leave only one of them/)
+  assert.match(why, /twice\/product-api-refunds and .*twice\/refunds are both refunds\. Leave only one of them/)
 })
 
 test('whatever is missing is named', () => {
-  assert.match(start(github(OLD.slice(1)), listed).why, /GitHub has no repository of ours called ledger\./)
-  assert.match(start(github(OLD.slice(1)), renamed).why, /called app-api-ledger or ledger\./)
-  assert.match(start(github(OLD), listed.replace('payouts: checkout\n', '')).why, /repositories\.yaml in org\) has none for payouts/)
+  assert.match(start(github(REPOSITORIES.slice(1)), listed).why, /GitHub has no repository of ours called product-api-ledger\./)
+  assert.match(start(github(), listed.replace('product-api-payouts: checkout\n', '')).why, /repositories\.yaml in org\) has none for payouts/)
   const other = join(folder, 'other')
   lay(join(other, 'loyalty'), 'loyalty')
-  for (const place of [join(folder, 'nowhere'), other]) assert.match(start(github(OLD), listed, place).why, /There is none of the five apps in .*(nowhere|other)\./)
+  for (const place of [join(folder, 'nowhere'), other]) assert.match(start(github(), listed, place).why, /There is none of the five apps in .*(nowhere|other)\./)
 })

@@ -6,7 +6,7 @@ It belongs to the team starter-team. What it uses stands in [app.yaml](app.yaml)
 
 ## Try it
 
-You need Java 25 and Maven. The last command also needs Docker and [`pave`](https://github.com/pavedroads/pave/blob/main/docs/install.md).
+You need Java 25 and Maven. The last command also needs Docker and [`pave`](https://github.com/pavedroads/platform-pave/blob/main/docs/install.md).
 
 ```sh
 mvn verify

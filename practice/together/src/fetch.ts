@@ -10,16 +10,13 @@ async function ask(address: string): Promise<Response | undefined> {
   return answer
 }
 
-/** One repository. When it has more than one name, the first that GitHub knows counts. */
-export async function fetchMain(names: string[], to: string): Promise<void> {
-  for (const name of names) {
-    const answer = await ask(`https://codeload.github.com/pavedroads/${name}/tar.gz/refs/heads/main`)
-    if (!answer) continue
-    await rm(to, { recursive: true, force: true })
-    await mkdir(to, { recursive: true })
-    return void await must('tar', ['-xzf', '-', '-C', to, '--strip-components=1'], { input: Buffer.from(await answer.arrayBuffer()) })
-  }
-  throw new Error(`GitHub has no repository of ours called ${names.join(' or ')}.`)
+/** One repository. */
+export async function fetchMain(name: string, to: string): Promise<void> {
+  const answer = await ask(`https://codeload.github.com/pavedroads/${name}/tar.gz/refs/heads/main`)
+  if (!answer) throw new Error(`GitHub has no repository of ours called ${name}.`)
+  await rm(to, { recursive: true, force: true })
+  await mkdir(to, { recursive: true })
+  await must('tar', ['-xzf', '-', '-C', to, '--strip-components=1'], { input: Buffer.from(await answer.arrayBuffer()) })
 }
 
 /** One file of a repository. */

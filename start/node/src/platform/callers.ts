@@ -8,7 +8,7 @@ import { app, component } from './app.ts'
 export class Refused extends Error {
   status: number
   page: string
-  constructor(status: number, message: string, page = 'https://github.com/pavedroads/app-starter-type-starter-app#readme') {
+  constructor(status: number, message: string, page = 'https://github.com/pavedroads/product-starter-type-starter-app#readme') {
     super(message)
     this.status = status
     this.page = page

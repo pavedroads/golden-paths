@@ -45,7 +45,7 @@ export function playStarters(language: Language): void {
     assert.equal(files.get('.github/workflows/ci.yml')!.trimEnd().split('\n').length, 13)
     assert.match(files.get('Dockerfile')!, DOCKERFILE[language])
     // Whoever is new has no `pave` yet, and the page needs it.
-    assert.match(files.get('README.md')!, /\[`pave`\]\(https:\/\/github\.com\/pavedroads\/pave\/blob\/main\/docs\/install\.md\)/)
+    assert.match(files.get('README.md')!, /\[`pave`\]\(https:\/\/github\.com\/pavedroads\/platform-pave\/blob\/main\/docs\/install\.md\)/)
     const app = parse(files.get('app.yaml')!)
     assert.deepEqual([app.name, app.owner, app.purpose, app.tier, app.data], ['refunds', 'checkout', "Gives a customer's money back: quickly", 'critical', 'confidential'])
     assert.equal(app.components[type].type, type)
