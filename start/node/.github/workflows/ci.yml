@@ -1,0 +1,13 @@
+name: ci
+on:
+  pull_request:
+  push: {branches: [main]}
+jobs:
+  app:
+    uses: pavedroads/workflows/.github/workflows/app.yml@v1.0.0
+    permissions:
+      contents: write        # the draft release
+      packages: write        # the image
+      id-token: write        # the signature
+      attestations: write    # the proof
+      artifact-metadata: write

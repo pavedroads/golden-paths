@@ -5,8 +5,11 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=26" },
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
+    "pretest": "npm ci --prefix start/node --prefer-offline --no-audit --no-fund",
     "test": "node --test \"test/*.test.ts\" \"practice/*/tests/*.test.ts\""
   },
   "devDependencies": {
