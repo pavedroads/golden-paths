@@ -53,11 +53,12 @@ exec postgres -c listen_addresses='*' -c unix_socket_directories= -c shared_buff
     image: NATS_BOX, container_name: `${SET}-topics`, mem_limit: '64m', environment: { WORD: word, HOME: '/tmp' }, depends_on: { nats: { condition: 'service_healthy' } },
     entrypoint: ['sh', '-c', topicsScript(apps)]
   },
+  // As many places as the disk has (0). SeaweedFS takes some for its own notes after a few minutes, and the first payout file still needs one.
   files: {
     image: SEAWEED, container_name: `${SET}-files`, mem_limit: '256m', restart: 'unless-stopped', environment: { LOGINS: JSON.stringify(loginsOf(apps, word)), GOMEMLIMIT: '180MiB' },
     entrypoint: ['sh', '-c', `printf '%s' "$LOGINS" > /tmp/s3.json
 ( until echo 's3.bucket.create -name files' | weed shell > /dev/null 2>&1; do sleep 1; done ) &
-exec weed -logtostderr=true server -dir=/data -ip=127.0.0.1 -ip.bind=0.0.0.0 -volume.max=4 -master.volumeSizeLimitMB=64 -filer -s3 -s3.port=8333 -s3.config=/tmp/s3.json`]
+exec weed -logtostderr=true server -dir=/data -ip=127.0.0.1 -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=64 -filer -s3 -s3.port=8333 -s3.config=/tmp/s3.json`]
   }
 })
 

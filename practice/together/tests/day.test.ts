@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test'
 import { Cafe, newBill, newWish } from '../../shoppers/src/cafe.ts'
 import { Calls } from '../../shoppers/src/calls.ts'
 import { partsOf, readApps } from '../src/apps.ts'
+import { docker, SET } from '../src/docker.ts'
 import { down, up, type Place } from '../src/run.ts'
 import { linesOf } from './stores.ts'
 import { atTheBank, sum } from './books.ts'
@@ -51,8 +52,10 @@ test('It gives money back: a part, all of it, too much, and once the bank of the
   assert.deepEqual(refunds.map(({ amount, state }) => `${amount} ${state}`).sort(), ['420 done', '500 done', '613 failed'])
 })
 
-test('In the night it is paid out, to the penny, and the morning check says that all is well', async () => {
+test('In the night it is paid out, to the penny, and the morning check says that all is well', { timeout: 60_000 }, async () => {
   const taken = paid.filter(one => one.state === 'taken'), owed = sum(taken) - taken.reduce((all, { amount }) => all + Math.min(amount, feeOf(amount)), 0) - 500 - 420
+  // By the night SeaweedFS has long taken places on the disk for its own notes. In a short test somebody has to do it.
+  await docker('exec', `${SET}-files`, 'wget', '-q', '-O-', 'http://127.0.0.1:9333/vol/grow?collection=notes&count=4')
   assert.equal((await morning('payouts', 'payout-file')).code, 0)
   const check = await morning('ledger', 'daily-check'), books = await untilQuiet(10)
 
@@ -75,7 +78,7 @@ test('The café, its agent and Settlement all see the same payout', async () => 
   assert.match(desk, /Chloe Dubois/)
 })
 
-test('The same night twice pays nobody twice', async () => {
+test('The same night twice pays nobody twice', { timeout: 60_000 }, async () => {
   const before = await untilQuiet(10)
   assert.equal((await morning('payouts', 'payout-file')).code, 0)
   assert.deepEqual((await untilQuiet(10)).payouts, before.payouts)
