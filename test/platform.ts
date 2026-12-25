@@ -1,6 +1,7 @@
 // The starter code against real servers: PostgreSQL and NATS from the images in our types, and programs that start and stop like in a cell.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
 import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
@@ -153,6 +154,7 @@ export async function playPlatform(language: Answers['language']): Promise<void>
       holds.push(key)
       reply.writeHead(key === 'pay-no' ? 500 : away ? 503 : 200).end('{}')
     }).listen(0, '127.0.0.1')
+    await once(outside, 'listening')
     t.after(() => outside.close())
     const other = `http://127.0.0.1:${(outside.address() as AddressInfo).port}`
     const more = { DB_URL, PAYMENTS_URL: other, OTEL_EXPORTER_OTLP_ENDPOINT: other }
