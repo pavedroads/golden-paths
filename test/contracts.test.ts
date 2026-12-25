@@ -25,3 +25,9 @@ test('the practice cells are cell files, once a digest is put in', async () => {
     assert.deepEqual(await problems(file, readFileSync(`practice/cells/${file}`, 'utf8').replace('DIGEST', 'a'.repeat(64))), [], file)
   }
 })
+
+test('somebody who types the lines of our README from the top gets an app', () => {
+  const lines = readFileSync('README.md', 'utf8').match(/^## Try it\n[\s\S]*?```sh\n([\s\S]*?)```/m)![1].split('\n')
+  assert.equal(lines[0], 'npm ci', 'make.js reads YAML with one of our packages, so in a fresh clone it can not start before this line')
+  assert.match(lines[1], /^node start\/make\.js /)
+})
