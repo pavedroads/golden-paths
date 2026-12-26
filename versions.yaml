@@ -6,3 +6,4 @@ v1.1.0: {api: 3.1.0, web: 3.1.0, worker: 2.0.4, job: 1.3.0, custom: 1.0.2, datab
 v1.3.0: {api: 3.1.0, web: 3.1.0, worker: 2.0.4, job: 1.3.0, custom: 1.0.2, database: 1.6.2, topic: 1.3.0, files: 1.1.1}
 v1.3.1: {api: 3.1.0, web: 3.1.0, worker: 2.0.4, job: 1.3.0, custom: 1.0.2, database: 1.6.2, topic: 1.3.0, files: 1.1.1}
 v1.3.2: {api: 3.1.0, web: 3.1.0, worker: 2.0.4, job: 1.3.0, custom: 1.0.2, database: 1.6.2, topic: 1.3.0, files: 1.1.1}
+v1.3.3: {api: 3.1.0, web: 3.1.0, worker: 2.0.4, job: 1.3.0, custom: 1.0.2, database: 1.6.2, topic: 1.3.0, files: 1.1.1}
