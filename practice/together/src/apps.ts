@@ -34,11 +34,11 @@ export function copiesIn(place: string): Map<string, string> {
 }
 const own = () => OWN ? copiesIn(OWN) : new Map<string, string>()
 
-/** What the repository of an app is called. `org` has the only list. Only a repository that is called after the app counts. What we find here gets started, so nobody guesses between two. */
+/** What the repository of an app is called. `company-org` has the only list. Only a repository that is called after the app counts. What we find here gets started, so nobody guesses between two. */
 export function repositoryOf(app: string, list: Record<string, unknown>): string {
   const [found, ...more] = Object.keys(list).filter(repository => /^product-(?:api|web|worker|job|custom)-(.+)$/.exec(repository)?.[1] === app)
-  if (!found) throw new Error(`The list of our repositories (repositories.yaml in org) has none for ${app}.`)
-  if (more.length) throw new Error(`The list of our repositories (repositories.yaml in org) has two for ${app}: ${[found, ...more].join(' and ')}. An app has only one.`)
+  if (!found) throw new Error(`The list of our repositories (repositories.yaml in company-org) has none for ${app}.`)
+  if (more.length) throw new Error(`The list of our repositories (repositories.yaml in company-org) has two for ${app}: ${[found, ...more].join(' and ')}. An app has only one.`)
   return found
 }
 
@@ -46,7 +46,7 @@ export function repositoryOf(app: string, list: Record<string, unknown>): string
 export async function fetchApps(): Promise<string> {
   const copies = own(), fetched = NAMES.filter(name => !copies.has(name))
   if (OWN && copies.size === 0) throw new Error(`There is none of the five apps in ${OWN}. Each one lies there in a folder of its own, such as ${OWN}/product-api-refunds, with its app.yaml.`)
-  const list = fetched.length ? parse(await fileOnMain('org', 'repositories.yaml')) : {}
+  const list = fetched.length ? parse(await fileOnMain('company-org', 'repositories.yaml')) : {}
   await Promise.all(fetched.map(name => fetchMain(repositoryOf(name, list), `${FETCHED}/${name}`)))
   const unfinished = readApps().filter(({ name, components }) => fetched.includes(name) && Object.keys(components).length === 1).map(({ name }) => name)
   if (unfinished.length) throw new Error(`On main there is only the starter code of ${unfinished.join(' and ')} so far, with one component. If you have a copy that does more, put it into a folder as <folder>/${unfinished[0]}, and start with: APPS=<folder> npm run up`)

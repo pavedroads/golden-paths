@@ -55,7 +55,7 @@ A task gets its tick when its whole test has passed. Each open one says what is 
 
 ## 5. The paths and their night run
 
-- [x] 5.1 Write the three path files. The check of `specs/path-contract` passes for each.
+- [x] 5.1 Write the three path files. The check of `company-specs/path-contract` passes for each.
 - [ ] 5.2 Put the practice app that stays into production, once, with a person's yes. Then try the practice yes for a release of refunds, for a new image of that app in production, and for a practice app that opens to the outside or calls a real partner. All four are refused, and Security hears of it.
   - Open: no real person has given such a yes yet, and there is no practice yes that could be refused.
 - [ ] 5.3 Write the night run on that app, for the tutorial and all three paths. It calls the app 60 times a minute. See that each path ran, that the release kept the hour, and that only this app runs in the morning.
@@ -82,5 +82,5 @@ A task gets its tick when its whole test has passed. Each open one says what is 
 
 - [x] 7.1 Start all five with one command. Play a day, a storm in which each program is switched off once, and what one app asks another one. It passes when the books of all apps and of the partners match, name by name and penny by penny.
   - Seen on 25 December: all 19 tests, with the five apps as they stood on `main`.
-- [x] 7.2 Take each app from the repository that the list in `org` names, and from no other one. See that all five apps start with the names of today.
+- [x] 7.2 Take each app from the repository that the list in `company-org` names, and from no other one. See that all five apps start with the names of today.
   - Seen on 25 December: all 19 tests, with the five apps fetched by the names that stand in the list.

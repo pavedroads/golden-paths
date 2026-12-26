@@ -27,9 +27,9 @@ function lay(place: string, app: string): string {
   writeFileSync(join(place, 'app.yaml'), `name: ${app}\n${both}`)
   return place
 }
-/** Starts with a GitHub that knows these repositories, each with the app that lies in it, and with this list in `org`. */
+/** Starts with a GitHub that knows these repositories, each with the app that lies in it, and with this list in `company-org`. */
 function start(repositories: Record<string, string>, list: string, own?: string) {
-  const there: Record<string, string> = { 'https://raw.githubusercontent.com/pavedroads/org/main/repositories.yaml': Buffer.from(list).toString('base64') }
+  const there: Record<string, string> = { 'https://raw.githubusercontent.com/pavedroads/company-org/main/repositories.yaml': Buffer.from(list).toString('base64') }
   for (const [repository, app] of Object.entries(repositories)) {
     const inside = lay(join(mkdtempSync(join(folder, 'github-')), `${repository}-main`), app)
     there[`https://codeload.github.com/pavedroads/${repository}/tar.gz/refs/heads/main`] = execFileSync('tar', ['-czf', '-', '-C', resolve(inside, '..'), `${repository}-main`]).toString('base64')
@@ -41,7 +41,7 @@ function start(repositories: Record<string, string>, list: string, own?: string)
   return { why: ran.stderr, ...ran.status === 0 ? JSON.parse(ran.stdout) as { said: string, from: Record<string, string>, asked: string[] } : { said: '', from: {}, asked: [] } }
 }
 const github = (repositories = REPOSITORIES) => Object.fromEntries(repositories.map(name => [name, appOf(name)!]))
-const listed = `# every repository and its team\norg: security\n${REPOSITORIES.map(name => `${name}: checkout`).join('\n')}\n`
+const listed = `# every repository and its team\ncompany-org: security\n${REPOSITORIES.map(name => `${name}: checkout`).join('\n')}\n`
 const all = { said: `From main on GitHub: ${APPS.join(', ')}.`, from: Object.fromEntries(APPS.map(app => [app, join(folder, 'apps', app)])) }
 
 test('Nobody has a clone', () => {
@@ -90,7 +90,7 @@ test('Yuki has two clones of refunds', () => {
 
 test('whatever is missing is named', () => {
   assert.match(start(github(REPOSITORIES.slice(1)), listed).why, /GitHub has no repository of ours called product-api-ledger\./)
-  assert.match(start(github(), listed.replace('product-api-payouts: checkout\n', '')).why, /repositories\.yaml in org\) has none for payouts/)
+  assert.match(start(github(), listed.replace('product-api-payouts: checkout\n', '')).why, /repositories\.yaml in company-org\) has none for payouts/)
   const other = join(folder, 'other')
   lay(join(other, 'loyalty'), 'loyalty')
   for (const place of [join(folder, 'nowhere'), other]) assert.match(start(github(), listed, place).why, /There is none of the five apps in .*(nowhere|other)\./)

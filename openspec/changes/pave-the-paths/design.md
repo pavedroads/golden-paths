@@ -8,7 +8,7 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 **Goals:** accept every default, and the app is safe. No team needs to know the name of a product. We see a broken promise before a team meets it.
 
-**Non-Goals:** the words of the file (`specs/app-file`), sharing out the calls (`platform-cli/releases`), who is called at night (`platform-clusters/alarms`), an app that brings its own code (`platform-cli/apps`), a third language.
+**Non-Goals:** the words of the file (`company-specs/app-file`), sharing out the calls (`platform-cli/releases`), who is called at night (`platform-clusters/alarms`), an app that brings its own code (`platform-cli/apps`), a third language.
 
 ## Decisions
 
@@ -26,14 +26,14 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 **The five apps of the demo are in Node** (`--language node`), because Java needs more memory than the machine has left (`platform-clusters/demo-machine`). The practice app takes both in turn, so both stay proven.
 
-**The five apps on one laptop** (`practice/together`) follow from their five files `app.yaml`, by the rules of the clusters. The list in `org` says where each one lies. What we find there gets started, so only a repository that is called after the app counts. Looked at: a list of our own, which somebody would have to keep right.
+**The five apps on one laptop** (`practice/together`) follow from their five files `app.yaml`, by the rules of the clusters. The list in `company-org` says where each one lies. What we find there gets started, so only a repository that is called after the app counts. Looked at: a list of our own, which somebody would have to keep right.
 
 **Practice names.** At night nobody is there to say yes, and no robot may say it. So names with `practice-` are a world of their own.
 - `pave-approval` gives the practice yes by itself, and `approval` ends as neutral.
 - Each night today's starter code goes into the practice app that stays, as a change, up to staging.
 - In production it stays in a version that a person approved. The run ships only this one again, with other settings. One setting makes it fail, so we see it go back. It is `tier: low`, so nobody is woken.
 - The run calls it 60 times a minute, as our staff would: it never opens to the outside. With fewer calls no release could keep the hour.
-- Once a month it makes an app from nothing: 12 closed repositories a year, not 365 (`org/repositories`).
+- Once a month it makes an app from nothing: 12 closed repositories a year, not 365 (`company-org/repositories`).
 - The practice partner is a small program of ours.
 - Every practice app counts for Platform's budget.
 
