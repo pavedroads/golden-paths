@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { appOf, appRepository, componentTypes } from '@pavedroads/specs/words'
 
-const folder = mkdtempSync(join(tmpdir(), 'golden-paths-together-'))
+const folder = mkdtempSync(join(tmpdir(), 'archetypes-together-'))
 after(() => rmSync(folder, { recursive: true, force: true }))
 // A copy, so that the apps of whoever works here are left alone.
 cpSync('practice/together/src', join(folder, 'src'), { recursive: true })

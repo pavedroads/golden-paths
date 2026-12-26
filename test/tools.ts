@@ -12,7 +12,7 @@ import { jetstreamManager } from '@nats-io/jetstream'
 import { connect } from '@nats-io/transport-node'
 import type { Answers } from '../start/make.js'
 
-const folder = mkdtempSync(join(tmpdir(), 'golden-paths-'))
+const folder = mkdtempSync(join(tmpdir(), 'archetypes-'))
 
 /** What is cleared away after the tests. The last one that was named goes first, so a connection ends before its server does. */
 const endings: (() => unknown)[] = []
@@ -74,7 +74,7 @@ export async function run(t: { after: (work: () => unknown) => void }, place: st
 
 /** A server in Docker on a free port of this computer. It goes with the test. */
 export async function server(image: string, port: number, environment: Record<string, string>, command: string[] = [], files: Record<string, string> = {}): Promise<string> {
-  const name = `golden-paths-test-${randomBytes(4).toString('hex')}`
+  const name = `archetypes-test-${randomBytes(4).toString('hex')}`
   const place = mkdtempSync(join(folder, 'server-'))
   for (const [file, text] of Object.entries(files)) writeFileSync(join(place, file), text)
   atEnd(() => execFileSync('docker', ['rm', '--force', name], { stdio: 'ignore' }))

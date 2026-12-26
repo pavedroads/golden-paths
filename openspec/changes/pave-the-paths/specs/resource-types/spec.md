@@ -8,7 +8,7 @@ What a team gets with a database, a topic or files under `resources:`: who can r
 
 ### Requirement: Only its own app reaches it
 
-A resource SHALL be open only to the components of its own app that name it under `uses`, each with a password of its own. No other app has a way in. A person has one only during the hour of `platform-pave/secrets-and-short-access`, and a laptop never.
+A resource SHALL be open only to the components of its own app that name it under `uses`, each with a password of its own. No other app has a way in. A person has one only during the hour of `platform-cli/secrets-and-short-access`, and a laptop never.
 
 #### Scenario: A neighbour in the same app
 

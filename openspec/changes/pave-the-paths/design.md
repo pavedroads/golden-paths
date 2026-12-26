@@ -8,7 +8,7 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 **Goals:** accept every default, and the app is safe. No team needs to know the name of a product. We see a broken promise before a team meets it.
 
-**Non-Goals:** the words of the file (`specs/app-file`), sharing out the calls (`platform-pave/releases`), who is called at night (`platform-clusters/alarms`), an app that brings its own code (`platform-pave/apps`), a third language.
+**Non-Goals:** the words of the file (`specs/app-file`), sharing out the calls (`platform-cli/releases`), who is called at night (`platform-clusters/alarms`), an app that brings its own code (`platform-cli/apps`), a third language.
 
 ## Decisions
 
@@ -18,7 +18,7 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 **An app is one image:** one build, one signature and one version for all its components. The cluster lets nothing stand behind the start command but the name of the component (`platform-clusters/last-check`). So the app itself brings its tables up to date, from numbered SQL files. Looked at: an image for each component, which is more to build, sign and look at.
 
-**Behind the three resources** stand PostgreSQL through CloudNativePG, NATS JetStream, and SeaweedFS, which speaks S3. Each topic has a small server of its own. NATS keeps no list of messages it has given up on, so `topic` keeps one for the morning list (`platform-pave/portal-pages`). Copies go to the file store beside the clusters (`platform-clusters/three-clusters`). No app sees these names, so we can change them. Looked at: Kafka, too big for us.
+**Behind the three resources** stand PostgreSQL through CloudNativePG, NATS JetStream, and SeaweedFS, which speaks S3. Each topic has a small server of its own. NATS keeps no list of messages it has given up on, so `topic` keeps one for the morning list (`platform-cli/portal-pages`). Copies go to the file store beside the clusters (`platform-clusters/three-clusters`). No app sees these names, so we can change them. Looked at: Kafka, too big for us.
 
 **Starter code is a real app, not a form with gaps.** It builds and runs as it stands here, and Pave only puts in the answers. They all stand in `app.yaml`, and our version in `ci.yml`. So `pave-approval` can make the first files again and compare. Looked at: Backstage's templates, which work in the portal only, and GitHub's template repositories, which can't fill in a name.
 

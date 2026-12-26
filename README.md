@@ -1,8 +1,10 @@
-# platform-golden-paths
+# platform-archetypes
 
-The roads: starter code, component types, and three paths with a promise each. What it promises, and how far it is: [the spec](openspec/changes/pave-the-paths/proposal.md), and [what is done and what is not](openspec/changes/pave-the-paths/tasks.md).
+The archetypes of Paved Roads: what new apps are made from. The three golden paths lie here too, with a promise each. What it promises, and how far it is: [the spec](openspec/changes/pave-the-paths/proposal.md), and [what is done and what is not](openspec/changes/pave-the-paths/tasks.md).
 
-Start an app, ship a change, connect a partner. Each path says what it promises, how to undo it, and how it fails.
+**An archetype** is what a new app of one type is made from: its starter code, with tests, and the type behind it. You say `api`, `web`, `worker` or `job`, and get an app that runs, in a repository of its own. From that one word our clusters know how to run it.
+
+**A golden path** is the ready-made, safe way to do a task: start an app, ship a change, connect a partner. Each one says what it promises, how to undo it, and how it fails.
 
 | Folder | What is in it | Who reads it |
 |---|---|---|
@@ -29,7 +31,7 @@ The `README.md` in the new folder has a first change for you. It takes ten minut
 
 **Our own tests:** `npm ci && npm test`, with Docker. They play every scene twice, once in each language, against a real PostgreSQL and a real NATS. Without Java 25 and Maven on your computer, the Java half is skipped, and says so. The tests of `practice/together/` start five apps and take minutes, so they have [a command of their own](practice/together/README.md#the-tests).
 
-**Walk a path:** `node paths/walk.ts start-an-app practice-2027-01 --plan`. It types what a person would type, with the command `pave`, and only for names that begin with `practice-`. It needs [`pave`](https://github.com/pavedroads/platform-pave/blob/main/docs/install.md) and a sign-in to a platform that runs. Without them it says BROKEN, and why.
+**Walk a path:** `node paths/walk.ts start-an-app practice-2027-01 --plan`. It types what a person would type, with the command `pave`, and only for names that begin with `practice-`. It needs [`pave`](https://github.com/pavedroads/platform-cli/blob/main/docs/install.md) and a sign-in to a platform that runs. Without them it says BROKEN, and why.
 
 **Not there yet:** a run that walks the three paths each night. A page in Java, and MCP for agents in the starter code. A build for `custom`: the type is here, and the shared build refuses it. And no app in Java has run in the clusters yet.
 

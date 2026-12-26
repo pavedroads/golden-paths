@@ -60,8 +60,8 @@ A task gets its tick when its whole test has passed. Each open one says what is 
   - Open: no real person has given such a yes yet, and there is no practice yes that could be refused.
 - [ ] 5.3 Write the night run on that app, for the tutorial and all three paths. It calls the app 60 times a minute. See that each path ran, that the release kept the hour, and that only this app runs in the morning.
   - Open: `paths/walk.ts` walks one path when somebody starts it. Nothing starts it at night.
-- [ ] 5.4 Let the first run of a month start an app from nothing and retire it. See that nothing of it runs afterwards, and that its repository is closed and can still be read. Leave another practice app alone, and see that `platform-pave/clock` retires it after 7 days.
-  - Open: it waits for 5.3. Pave asks the team of a practice app that nobody used for seven days (tested in `platform-pave`), and retires none by itself yet.
+- [ ] 5.4 Let the first run of a month start an app from nothing and retire it. See that nothing of it runs afterwards, and that its repository is closed and can still be read. Leave another practice app alone, and see that `platform-cli/clock` retires it after 7 days.
+  - Open: it waits for 5.3. Pave asks the team of a practice app that nobody used for seven days (tested in `platform-cli`), and retires none by itself yet.
 - [ ] 5.5 Break each path once, on purpose. See that Platform has it at nine, with the right step.
   - Open: it waits for 5.3.
 - [ ] 5.6 Make a page for each path with its last 100 runs, and one for each month. The second shows the usual time and the slowest, beside the target: of each path, of each wait for a second person, the reader and the approver (half a working day at most), and from a merge to customers (one working day). Compare both by hand with the run records of one week.
