@@ -13,6 +13,8 @@ mvn verify
 pave app run
 ```
 
+Run `mvn verify` as an ordinary user. As root, the small PostgreSQL of the tests does not start.
+
 The last command starts the app on your laptop, with a small database of its own, and runs the job once.
 
 ## Your first change

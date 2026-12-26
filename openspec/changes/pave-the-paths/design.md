@@ -14,7 +14,7 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 **The types are OpenRiti's own kind of type, written by us.** They have schemas with defaults, and refuse what does not fit. Its samples are not enough: any website may call the sample api, and the sample database forgets everything at a restart. Inside, `api` and `web` are one type. Looked at: a Helm chart for each type, a second way beside OpenRiti.
 
-**A new version of a type travels in the release.** OpenRiti never lets a component change its type, so `api-4` beside `api-3` would mean a new component. But each release carries a frozen copy of its type, so two versions run side by side under one name. The pipeline version in `ci.yml` points to one version of this repository, so no team keeps two numbers.
+**A new version of a type travels in the release.** OpenRiti never lets a component change its type, so `api-4` beside `api-3` would mean a new component. But each release carries a frozen copy of its type, so two versions run side by side under one name. The pipeline version in `ci.yml` points to one line in `versions.yaml`, so no team keeps two numbers.
 
 **An app is one image:** one build, one signature and one version for all its components. The cluster lets nothing stand behind the start command but the name of the component (`platform-clusters/last-check`). So the app itself brings its tables up to date, from numbered SQL files. Looked at: an image for each component, which is more to build, sign and look at.
 
@@ -48,9 +48,8 @@ What a team gets: the types behind the words of `app.yaml`, the first code, and 
 
 ## Not tried yet
 
-- A `worker`, a `job`, `custom` and the three resources on a cluster, and the sign-in for staff.
+- `custom` on a cluster: the shared build still refuses it.
 - Whether OpenRiti runs a release whose copy of the type is older than the type in the cluster.
 - Keeping the data of a retired app. In OpenRiti the namespace goes with the app.
-- Bringing back a database with at most five minutes lost.
 - A database that grows. The disks of the demo can't, so there every size gets the same disk, and Pave compares what is in it with a limit for each size.
 - Every time in the promises: they are targets.

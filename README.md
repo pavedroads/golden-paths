@@ -29,7 +29,7 @@ The `README.md` in the new folder has a first change for you. It takes ten minut
 
 **Our own tests:** `npm ci && npm test`, with Docker. They play every scene twice, once in each language, against a real PostgreSQL and a real NATS. Without Java 25 and Maven on your computer, the Java half is skipped, and says so. The tests of `practice/together/` start five apps and take minutes, so they have [a command of their own](practice/together/README.md#the-tests).
 
-**Walk a path:** `node paths/walk.ts start-an-app practice-2027-01 --plan`. It types what a person would type, with the command `pave`, and only for names that begin with `practice-`.
+**Walk a path:** `node paths/walk.ts start-an-app practice-2027-01 --plan`. It types what a person would type, with the command `pave`, and only for names that begin with `practice-`. It needs [`pave`](https://github.com/pavedroads/platform-pave/blob/main/docs/install.md) and a sign-in to a platform that runs. Without them it says BROKEN, and why.
 
 **Not there yet:** a run that walks the three paths each night. A page in Java, and MCP for agents in the starter code. A build for `custom`: the type is here, and the shared build refuses it. And no app in Java has run in the clusters yet.
 
@@ -37,7 +37,7 @@ The `README.md` in the new folder has a first change for you. It takes ten minut
 
 ## How it is released
 
-One version for all of it. A new version of the shared build (`platform-workflows`) names one of ours, and `versions.yaml` says which types belong to it. An app moves when its team takes the new line in its `ci.yml`, and not before. The clusters read `types/` and `versions.yaml` from `main`. We never change a published file. A correction gets a new file with the next version number, and a new line in `versions.yaml`. A test compares every file and every line that is there with `main`.
+One version for all of it. A person brought out the first one by hand. Every later one is made by Pave, from `main`, after a yes. Each version of the shared build (`platform-workflows`) that apps use has a line in `versions.yaml`, and that line says which types belong to it. An app moves when its team takes the new line in its `ci.yml`, and not before. The clusters read `types/` and `versions.yaml` from `main`. We never change a published file. A correction gets a new file with the next version number, and a new line in `versions.yaml`. A test compares every file and every line that is there with `main`.
 
 **Start with the spec.** [Why and what](openspec/changes/pave-the-paths/proposal.md), [how](openspec/changes/pave-the-paths/design.md), [what is done and what is not](openspec/changes/pave-the-paths/tasks.md). It was written first, and it is what we build against.
 
