@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What each golden path (`specs/path-contract`) promises, and how we know it holds.
+What each golden path (`company-specs/path-contract`) promises, and how we know it holds.
 
 ## ADDED Requirements
 

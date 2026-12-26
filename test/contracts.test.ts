@@ -1,4 +1,4 @@
-// Our own files against the contracts of `specs`: what Pave and the clusters read from here, and what a team gets.
+// Our own files against the contracts of `company-specs`: what Pave and the clusters read from here, and what a team gets.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'

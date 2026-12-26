@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What a team gets when it writes `type:` at a component: api, web, worker, job or custom. The words themselves stand in `specs/app-file`.
+What a team gets when it writes `type:` at a component: api, web, worker, job or custom. The words themselves stand in `company-specs/app-file`.
 
 ## ADDED Requirements
 

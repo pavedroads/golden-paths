@@ -30,6 +30,6 @@ None. This is the first change.
 ## Impact
 
 - Owner: Platform. One person writes, another one from Platform agrees.
-- Leans on `specs/app-file`, `specs/path-contract`, `platform-workflows/app-build`, `platform-images/copies`, `platform-clusters/three-clusters`, `platform-clusters/app-network` and `platform-clusters/signals`.
-- Used by `platform-cli/apps`, `platform-cli/releases`, `handbook/pages`, and `security-guardrails/approval`, which compares the first files of an app with ours.
+- Leans on `company-specs/app-file`, `company-specs/path-contract`, `platform-workflows/app-build`, `platform-images/copies`, `platform-clusters/three-clusters`, `platform-clusters/app-network` and `platform-clusters/signals`.
+- Used by `platform-cli/apps`, `platform-cli/releases`, `company-handbook/pages`, and `security-guardrails/approval`, which compares the first files of an app with ours.
 - The night run needs three others: `security-guardrails/approval` gives the practice yes, `platform-cli/apps` keeps the names with `practice-` for practice, and `platform-cli/clock` retires the forgotten ones.
