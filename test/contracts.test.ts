@@ -10,8 +10,8 @@ const problems = async (path: string, text: string) => (await checkFile(path, te
 
 test('versions.yaml says what the contract asks for', async () => {
   const text = readFileSync('versions.yaml', 'utf8')
-  assert.deepEqual(await problems('platform-golden-paths/versions.yaml', text), [])
-  assert.notDeepEqual(await problems('platform-golden-paths/versions.yaml', text.replace('api: 3.1.0', 'api: three')), [])
+  assert.deepEqual(await problems('platform-archetypes/versions.yaml', text), [])
+  assert.notDeepEqual(await problems('platform-archetypes/versions.yaml', text.replace('api: 3.1.0', 'api: three')), [])
 })
 
 test('the app.yaml of every starter passes the check that its pull requests will meet', async () => {

@@ -17,7 +17,7 @@ Whoever gives name, type, purpose, data and tier SHALL have an app running in de
 
 ### Requirement: Ship a change in an hour
 
-Every automatic check SHALL answer within 10 minutes of a push. From 50 calls a minute on, a release SHALL reach all customers within an hour of the yes. With fewer it takes longer (`platform-pave/releases`). One that does worse SHALL be back within 5 minutes. To undo it: `pave release rollback`.
+Every automatic check SHALL answer within 10 minutes of a push. From 50 calls a minute on, a release SHALL reach all customers within an hour of the yes. With fewer it takes longer (`platform-cli/releases`). One that does worse SHALL be back within 5 minutes. To undo it: `pave release rollback`.
 
 #### Scenario: Refunds v1.1.0
 

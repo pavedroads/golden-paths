@@ -8,7 +8,7 @@ import { after, test } from 'node:test'
 import { checkFile } from '@pavedroads/specs'
 import { parse } from 'yaml'
 
-const folder = mkdtempSync(join(tmpdir(), 'golden-paths-walk-'))
+const folder = mkdtempSync(join(tmpdir(), 'archetypes-walk-'))
 after(() => rmSync(folder, { recursive: true, force: true }))
 
 /** A run record: what happened, and at which minute after nine. */
